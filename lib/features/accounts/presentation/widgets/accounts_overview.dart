@@ -189,6 +189,27 @@ class _Cards extends ConsumerWidget {
                           ),
                           child: Text(_roleLabel(a), style: const TextStyle(fontSize: 10)),
                         ),
+                      if (!a.isLiquid)
+                        Tooltip(
+                          message: a.isLocked ? 'Verrouillé : touche pour déverrouiller' : 'Touche pour verrouiller',
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () async {
+                              await ref.read(accountActionsProvider).setLocked(a, !a.isLocked);
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                content: Text(a.isLocked
+                                    ? '« ${a.name} » déverrouillé'
+                                    : '« ${a.name} » verrouillé : plus aucune sortie d\u2019argent possible'),
+                              ));
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: Icon(a.isLocked ? Icons.lock : Icons.lock_open_outlined,
+                                  size: 18, color: a.isLocked ? colors.warning : colors.muted),
+                            ),
+                          ),
+                        ),
                     ]),
                     const SizedBox(height: 10),
                     Row(children: [

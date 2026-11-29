@@ -9,6 +9,13 @@ enum AccountType { courant, epargne, mobileMoney, especes, autre }
 /// le métier sans base de données, et de changer de moteur de stockage
 /// plus tard sans toucher au Domain.
 class Account {
+  /// Compte Liquide (caisse) : reconnu par son rôle, son type Espèces ou son nom.
+  bool get isLiquid =>
+      role == 'caisse' || type == AccountType.especes || name.toLowerCase().contains('liquide');
+
+  /// Peut-on débiter ce compte ? (verrou manuel, jamais sur Liquide)
+  bool get canBeDebited => isLiquid || !isLocked;
+
   final int? id;
   final String name;
   final String? bankName;
@@ -24,6 +31,10 @@ class Account {
   /// Rôle particulier : 'caisse' (caisse principale, reçoit les retraits
   /// Mobile Money) ou 'epargne' (compte d'épargne immédiate).
   final String? role;
+
+  /// Verrou manuel : un compte verrouillé ne peut plus être débité (jamais
+  /// appliqué au compte Liquide).
+  final bool isLocked;
 
   /// Seuils d'alerte de solde faible, propres au compte (null = seuils par
   /// défaut de l'application).
@@ -45,6 +56,7 @@ class Account {
     this.isArchived = false,
     this.entityId,
     this.role,
+    this.isLocked = false,
     this.alertWarning,
     this.alertCritical,
     required this.createdAt,
@@ -65,6 +77,7 @@ class Account {
     int? entityId,
     String? role,
     bool clearRole = false,
+    bool? isLocked,
     double? alertWarning,
     double? alertCritical,
     bool clearAlerts = false,
@@ -84,6 +97,7 @@ class Account {
       isArchived: isArchived ?? this.isArchived,
       entityId: entityId ?? this.entityId,
       role: clearRole ? null : (role ?? this.role),
+      isLocked: isLocked ?? this.isLocked,
       alertWarning: clearAlerts ? null : (alertWarning ?? this.alertWarning),
       alertCritical: clearAlerts ? null : (alertCritical ?? this.alertCritical),
       createdAt: createdAt ?? this.createdAt,

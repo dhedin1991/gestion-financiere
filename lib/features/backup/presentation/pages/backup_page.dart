@@ -1,4 +1,7 @@
 import 'dart:io';
+import 'versions_page.dart';
+import 'closure_page.dart';
+import '../../../trash/presentation/trash_page.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -192,7 +195,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   Widget build(BuildContext context) {
     final lastExport = ref.watch(lastExportDateProvider).valueOrNull;
     final needsReminder =
-        lastExport == null || DateTime.now().difference(lastExport) > const Duration(days: 30);
+        lastExport == null || DateTime.now().difference(lastExport) > const Duration(days: 7);
 
     return Scaffold(
       appBar: AppBar(
@@ -276,6 +279,35 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                       'Remplace tes données actuelles par un fichier de sauvegarde précédemment exporté',
                     ),
                     onTap: _restore,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.history),
+                    title: const Text('Versions précédentes'),
+                    subtitle: const Text(
+                      'Copies automatiques prises après chaque opération : reviens en arrière en un clic',
+                    ),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VersionsPage())),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.delete_outline),
+                    title: const Text('Corbeille'),
+                    subtitle: const Text('Opérations supprimées, restaurables pendant 30 jours'),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TrashPage())),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.lock_clock),
+                    title: const Text('Clôture de période'),
+                    subtitle: const Text('Protège les mois déjà vérifiés contre toute modification'),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ClosurePage())),
                   ),
                 ),
                 const SizedBox(height: 16),

@@ -1,4 +1,5 @@
 import '../../features/audit_log/presentation/providers/audit_helper.dart';
+import '../../features/backup/data/version_history_service.dart';
 import '../../features/dashboard/presentation/providers/insights_providers.dart';
 import '../../features/dashboard/presentation/providers/position_providers.dart';
 import '../../features/dashboard/presentation/providers/summary_providers.dart';
@@ -102,9 +103,13 @@ class OperationService {
 
   /// Exécute l'opération : une saisie, toutes les rubriques concernées sont
   /// mises à jour dans la même transaction SQL (tout ou rien).
-  Future<void> execute(OperationRequest r) async {
+  ///
+  /// Retourne l'id de l'écriture à supprimer pour ANNULER l'opération
+  /// (dépôt, retrait, transfert), ou null si elle ne s'annule pas d'un geste.
+  Future<int?> execute(OperationRequest r) async {
     if (r.amount <= 0) throw ArgumentError('Le montant doit être supérieur à 0.');
     final cents = Money.toCents(r.amount);
+    int? undoId;
 
     switch (r.kind) {
       case OperationKind.revenu:
@@ -112,14 +117,14 @@ class OperationService {
         throw ArgumentError('Les revenus et dépenses simples passent par TransactionActions.');
 
       case OperationKind.depot:
-        await _simple(r, cents, LedgerKind.depot, 1, r.description ?? 'Dépôt / ajout d’argent');
+        undoId = await _simple(r, cents, LedgerKind.depot, 1, r.description ?? 'Dépôt / ajout d’argent');
         break;
 
       case OperationKind.retrait:
-        await _pair(r, cents, LedgerKind.retrait, 'Retrait');
+        undoId = await _pair(r, cents, LedgerKind.retrait, 'Retrait');
         break;
       case OperationKind.transfert:
-        await _pair(r, cents, LedgerKind.transfert, 'Transfert');
+        undoId = await _pair(r, cents, LedgerKind.transfert, 'Transfert');
         break;
       case OperationKind.epargne:
         await _pair(r, cents, LedgerKind.epargne, 'Épargne');
@@ -156,14 +161,15 @@ class OperationService {
           '${(r.description ?? '').isNotEmpty ? ' · ${r.description}' : ''}',
     );
     _refreshAll();
+    return undoId;
   }
 
   // ---------------------------------------------------------------- simple
 
-  Future<void> _simple(OperationRequest r, int cents, String kind, int sign, String label) async {
+  Future<int> _simple(OperationRequest r, int cents, String kind, int sign, String label) async {
     final db = await _db;
-    await db.transaction((txn) async {
-      await Ledger.post(txn,
+    return db.transaction<int>((txn) async {
+      return Ledger.post(txn,
           accountId: r.accountId,
           signedCents: sign * cents,
           kind: kind,
@@ -175,7 +181,7 @@ class OperationService {
 
   // ----------------------------------------------------------------- paire
 
-  Future<void> _pair(OperationRequest r, int cents, String kind, String label) async {
+  Future<int> _pair(OperationRequest r, int cents, String kind, String label) async {
     final to = r.toAccountId;
     if (to == null) throw ArgumentError('Choisis le compte destinataire.');
     if (to == r.accountId) {
@@ -184,7 +190,7 @@ class OperationService {
     final note = (r.description ?? '').trim();
     final text = note.isEmpty ? label : '$label — $note';
     final db = await _db;
-    await db.transaction((txn) async {
+    return db.transaction<int>((txn) async {
       int? ref;
       if (kind == LedgerKind.epargne && r.savingsId != null) {
         // Alimente aussi l'objectif d'épargne choisi (sans toucher aux comptes :
@@ -220,6 +226,7 @@ class OperationService {
           description: text,
           date: r.date,
           group: outId);
+      return outId;
     });
   }
 
@@ -463,6 +470,7 @@ class OperationService {
   }
 
   void _refreshAll() {
+    VersionHistoryService.scheduleSnapshot(_ref.read(appDatabaseProvider));
     _ref.invalidate(recentTransactionsProvider);
     _ref.invalidate(filteredTransactionsProvider);
     _ref.invalidate(monthlyIncomeProvider);

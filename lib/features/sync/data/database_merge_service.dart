@@ -89,6 +89,13 @@ class DatabaseMergeService {
             remap: {'category_id': categoryMap, 'entity_id': entityMap},
             updateIfNewer: true);
 
+        // Bloc-notes : une note est reconnue par son titre et sa date de
+        // création ; la version la plus récemment modifiée l'emporte.
+        await _mergeByName(txn, added,
+            table: 'notes',
+            naturalCols: ['title', 'created_at'],
+            updateIfNewer: true);
+
         // ---- Fusion additive des mouvements ----
         // Les virements (deux lignes liées par transfer_group) sont fusionnés
         // à part : leur lien doit être reconstruit avec un nouvel id LOCAL

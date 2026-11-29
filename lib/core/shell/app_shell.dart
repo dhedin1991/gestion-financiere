@@ -547,7 +547,7 @@ class _StatusBar extends ConsumerWidget {
     Widget? alert;
     lastExport.whenData((d) {
       final days = d == null ? null : DateTime.now().difference(d).inDays;
-      if (days == null || days >= 30) {
+      if (days == null || days >= 7) {
         alert = InkWell(
           onTap: () => context.go('/backup'),
           child: Row(mainAxisSize: MainAxisSize.min, children: [

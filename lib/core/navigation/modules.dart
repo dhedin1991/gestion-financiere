@@ -22,7 +22,9 @@ import '../../features/recurring/presentation/pages/recurring_transactions_page.
 import '../../features/savings/presentation/pages/savings_page.dart';
 import '../../features/settings/presentation/pages/display_settings_page.dart';
 import '../../features/settings/presentation/pages/exchange_rates_page.dart';
+import '../../features/notes/presentation/notes_page.dart';
 import '../../features/settings/presentation/pages/settings_page.dart';
+import '../../features/trash/presentation/trash_page.dart';
 import '../../features/statistics/presentation/pages/statistics_page.dart';
 import '../../features/sync/presentation/pages/sync_page.dart';
 import '../../features/transactions/presentation/pages/transactions_page.dart';
@@ -66,8 +68,10 @@ final List<AppModule> kModules = [
   AppModule(label: 'Dettes & Créances', route: '/debts', icon: Icons.handshake_outlined, selectedIcon: Icons.handshake, section: 'Patrimoine', builder: () => const DebtsPage()),
   AppModule(label: 'Patrimoine', route: '/patrimoine', icon: Icons.home_work_outlined, selectedIcon: Icons.home_work, section: 'Patrimoine', builder: () => const PatrimoinePage()),
   AppModule(label: 'Bilans', route: '/bilans', icon: Icons.bar_chart_outlined, selectedIcon: Icons.bar_chart, section: 'Patrimoine', builder: () => const BilansPage()),
+  AppModule(label: 'Bloc-notes', route: '/notes', icon: Icons.sticky_note_2_outlined, selectedIcon: Icons.sticky_note_2, section: 'Outils', builder: () => const NotesPage()),
   AppModule(label: 'Calculatrice', route: '/calculator', icon: Icons.calculate_outlined, selectedIcon: Icons.calculate, section: 'Outils', builder: () => const CalculatorPage()),
   AppModule(label: 'Exporter mes données', route: '/export', icon: Icons.ios_share_outlined, selectedIcon: Icons.ios_share, section: 'Outils', builder: () => const ExportPage()),
+  AppModule(label: 'Corbeille', route: '/trash', icon: Icons.delete_outline, selectedIcon: Icons.delete, section: 'Outils', builder: () => const TrashPage()),
   AppModule(label: 'Sauvegarde & restauration', route: '/backup', icon: Icons.backup_outlined, selectedIcon: Icons.backup, section: 'Outils', builder: () => const BackupPage()),
   AppModule(label: 'Synchronisation Wi-Fi', route: '/sync', icon: Icons.wifi_tethering, selectedIcon: Icons.wifi_tethering, section: 'Outils', builder: () => const SyncPage()),
   AppModule(label: 'Archives', route: '/archives', icon: Icons.archive_outlined, selectedIcon: Icons.archive, section: 'Outils', builder: () => const ArchivesPage()),

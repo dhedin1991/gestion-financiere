@@ -714,6 +714,7 @@ void _showUndoDelete(ScaffoldMessengerState messenger, TransactionActions action
           onPressed: () async {
             try {
               await actions.create(_copyWithoutId(deleted));
+              await actions.discardLatestTrash();
             } catch (_) {
               messenger.showSnackBar(const SnackBar(content: Text('Impossible de rétablir l\u2019écriture')));
             }
