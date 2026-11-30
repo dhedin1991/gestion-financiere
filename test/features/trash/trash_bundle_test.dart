@@ -157,7 +157,7 @@ void main() {
     final id = await db.insert('patrimoine_items', {
       'name': 'Terrain',
       'category': 'immobilier',
-      'value': 5000000.0,
+      'estimated_value': 5000000.0,
       'currency': 'XOF',
       'created_at': now,
       'updated_at': now,
