@@ -99,6 +99,19 @@ class AccountActions {
     _refresh();
   }
 
+  /// Verrouille / déverrouille un compte (manuel, jamais automatique).
+  /// Le compte Liquide ne peut pas être verrouillé.
+  Future<void> setLocked(Account account, bool locked) async {
+    if (locked && account.isLiquid) return;
+    await _repository.updateAccount(account.copyWith(isLocked: locked));
+    logAudit(_ref,
+        entityType: 'compte',
+        entityId: account.id ?? 0,
+        action: 'update',
+        newValue: '${account.name} : ${locked ? 'verrouillé' : 'déverrouillé'}');
+    _refresh();
+  }
+
   Future<void> delete(int id) async {
     await _repository.deleteAccount(id);
     logAudit(_ref, entityType: 'compte', entityId: id, action: 'delete');

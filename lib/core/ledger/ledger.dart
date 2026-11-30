@@ -1,4 +1,5 @@
 import 'package:sqflite/sqflite.dart';
+import 'ledger_guard.dart';
 
 /// Grand livre : toute modification du solde d'un compte laisse une écriture
 /// dans la table `transactions`, pour que
@@ -64,6 +65,8 @@ class Ledger {
     int? group,
   }) async {
     if (signedCents == 0) return 0;
+    if (signedCents < 0) await LedgerGuard.assertCanDebit(txn, accountId);
+    await LedgerGuard.assertPeriodOpen(txn, date ?? DateTime.now());
     final now = DateTime.now().toIso8601String();
     final id = await txn.insert('transactions', {
       'account_id': accountId,
@@ -104,6 +107,10 @@ class Ledger {
       whereArgs: [...kinds, refId],
     );
     final now = DateTime.now().toIso8601String();
+    for (final r in rows) {
+      final d = LedgerGuard.parseDate(r['transaction_date']);
+      if (d != null) await LedgerGuard.assertPeriodOpen(txn, d);
+    }
     for (final r in rows) {
       final cents = (r['amount'] as num).toInt();
       final signed = r['type'] == 'revenu' ? cents : -cents;

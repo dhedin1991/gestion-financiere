@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../trash/trash_service.dart';
+import '../../../backup/data/version_history_service.dart';
 
 import '../../../../core/database/database_providers.dart';
 import '../../../accounts/presentation/providers/account_providers.dart';
@@ -183,9 +185,17 @@ class TransactionActions {
   final TransactionRepository _repository;
   TransactionActions(this._ref, this._repository);
 
-  Future<void> create(FinancialTransaction t) async {
-    await _repository.createTransaction(t);
+  /// Crée l'écriture et retourne son id (utile pour proposer « Annuler »).
+  Future<int?> create(FinancialTransaction t) async {
+    final created = await _repository.createTransaction(t);
     _refresh();
+    return created.id;
+  }
+
+  /// Après une annulation de suppression : retire l'entrée correspondante de la corbeille.
+  Future<void> discardLatestTrash() async {
+    final db = await _ref.read(appDatabaseProvider).database;
+    await TrashService.discardLatest(db);
   }
 
   Future<void> update(FinancialTransaction t) async {
@@ -198,6 +208,9 @@ class TransactionActions {
     _refresh();
   }
 
+  /// Rafraîchit les écrans après une modification faite hors de ces actions (ex. corbeille).
+  void refresh() => _refresh();
+
   void _refresh() {
     // Une transaction impacte à la fois les listes de transactions
     // ET les soldes des comptes (Dashboard) -> on invalide les deux familles.
@@ -207,5 +220,7 @@ class TransactionActions {
     _ref.invalidate(monthlyExpenseProvider);
     _ref.invalidate(accountsListProvider);
     _ref.invalidate(globalBalanceProvider);
+    // Version restaurable prise automatiquement après chaque changement.
+    VersionHistoryService.scheduleSnapshot(_ref.read(appDatabaseProvider));
   }
 }

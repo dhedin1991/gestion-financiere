@@ -30,13 +30,13 @@ void main() {
     return openDatabase(dbPath(), version: version, onCreate: (db, _) => onCreate(db));
   }
 
-  test('installation neuve : schéma v19 complet', () async {
+  test('installation neuve : schéma v20 complet', () async {
     final appDb = AppDatabase(directoryOverride: dir);
     final db = await appDb.database;
 
     final version = (await db.rawQuery('PRAGMA user_version')).first.values.first;
     expect(version, AppDatabase.schemaVersion);
-    expect(AppDatabase.schemaVersion, 19);
+    expect(AppDatabase.schemaVersion, 20);
 
     final tables = (await db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'"))
         .map((r) => r['name'] as String)
@@ -238,6 +238,36 @@ void main() {
     expect(rows.first['category'], 'libre');
 
     final backups = dir.listSync().whereType<File>().where((f) => p.basename(f.path).startsWith('avant_migration_v18_'));
+    expect(backups, isNotEmpty);
+
+    await appDb.close();
+  });
+
+  test('v19 -> v20 : verrou des comptes, bloc-notes, corbeille ; rôle Liquide retrouvé', () async {
+    final raw = await openRaw(19, (db) async {
+      await db.execute(
+          'CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, account_type TEXT NOT NULL DEFAULT \'courant\', is_archived INTEGER NOT NULL DEFAULT 0, role TEXT, current_balance INTEGER NOT NULL DEFAULT 0)');
+      await db.insert('accounts', {'name': 'Banque secondaire', 'account_type': 'courant', 'current_balance': 750000});
+      await db.insert('accounts', {'name': 'Agent liquide', 'account_type': 'especes', 'current_balance': 0});
+    });
+    await raw.close();
+
+    final appDb = AppDatabase(directoryOverride: dir);
+    final db = await appDb.database;
+
+    final rows = await db.query('accounts', orderBy: 'id');
+    expect(rows[0]['current_balance'], 750000); // aucun solde touché
+    expect(rows[0]['is_locked'], 0); // déverrouillé par défaut
+    expect(rows[0]['role'], isNull);
+    expect(rows[1]['role'], 'caisse'); // Liquide a retrouvé son rôle
+    expect(rows[1]['is_locked'], 0);
+
+    final tables = (await db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'"))
+        .map((r) => r['name'] as String)
+        .toSet();
+    expect(tables, containsAll(['notes', 'trash', 'app_settings']));
+
+    final backups = dir.listSync().whereType<File>().where((f) => p.basename(f.path).startsWith('avant_migration_v19_'));
     expect(backups, isNotEmpty);
 
     await appDb.close();

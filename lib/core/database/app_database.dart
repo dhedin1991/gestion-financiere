@@ -22,7 +22,7 @@ class AppDatabase {
   final Directory? _directoryOverride;
 
   static const String _dbName = 'gestion_financiere.db';
-  static const int _dbVersion = 19;
+  static const int _dbVersion = 20;
 
   /// Version de schéma que cette version de l'app sait lire.
   static const int schemaVersion = _dbVersion;
@@ -124,6 +124,7 @@ class AppDatabase {
       version: _dbVersion,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
+      onOpen: (db) => repairLiquidRole(db),
       onConfigure: (db) async {
         // Active les clés étrangères (désactivées par défaut dans SQLite).
         await db.execute('PRAGMA foreign_keys = ON');
@@ -149,6 +150,7 @@ class AppDatabase {
         is_archived INTEGER NOT NULL DEFAULT 0,
         entity_id INTEGER,
         role TEXT,
+        is_locked INTEGER NOT NULL DEFAULT 0,
         alert_warning INTEGER,
         alert_critical INTEGER,
         created_at TEXT NOT NULL,
@@ -434,6 +436,7 @@ CREATE TABLE budgets (
       'created_at': DateTime.now().toIso8601String(),
     });
 
+    await _createV20Tables(db);
     await _seedDefaultCategories(db);
   }
 
@@ -873,6 +876,75 @@ CREATE TABLE budgets (
       if (cols.isNotEmpty && !cols.any((c) => c['name'] == 'category')) {
         await db.execute("ALTER TABLE savings ADD COLUMN category TEXT NOT NULL DEFAULT 'libre'");
       }
+    }
+    if (oldVersion < 20) {
+      // Verrou manuel des comptes + bloc-notes + corbeille + réglages.
+      // Non destructif : une colonne ajoutée (déverrouillée par défaut) et
+      // trois nouvelles tables.
+      final cols = await db.rawQuery('PRAGMA table_info(accounts)');
+      if (cols.isNotEmpty && !cols.any((c) => c['name'] == 'is_locked')) {
+        await db.execute('ALTER TABLE accounts ADD COLUMN is_locked INTEGER NOT NULL DEFAULT 0');
+      }
+      await _createV20Tables(db);
+    }
+  }
+
+  /// Tables ajoutées en v20 : bloc-notes, corbeille (opérations supprimées,
+  /// restaurables 30 jours) et réglages clé/valeur (clôture de période).
+  Future<void> _createV20Tables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS notes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL DEFAULT '',
+        content TEXT NOT NULL DEFAULT '',
+        color INTEGER NOT NULL DEFAULT 0,
+        is_pinned INTEGER NOT NULL DEFAULT 0,
+        is_archived INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS trash (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL,
+        label TEXT NOT NULL,
+        payload TEXT NOT NULL,
+        deleted_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS app_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT
+      )
+    ''');
+  }
+
+  /// Si aucun compte actif ne porte le rôle « caisse » (compte recréé,
+  /// rôle perdu…), le compte Liquide est reconnu par son type (Espèces) ou
+  /// son nom et retrouve son rôle. Ne touche à aucun solde. Le compte
+  /// Liquide n'est jamais verrouillé.
+  static Future<void> repairLiquidRole(DatabaseExecutor db) async {
+    try {
+      final cols = await db.rawQuery('PRAGMA table_info(accounts)');
+      if (!cols.any((c) => c['name'] == 'role')) return;
+      final has = await db.rawQuery("SELECT id FROM accounts WHERE role = 'caisse' AND is_archived = 0 LIMIT 1");
+      if (has.isEmpty) {
+        final cand = await db.rawQuery(
+          "SELECT id FROM accounts WHERE is_archived = 0 AND (role IS NULL OR role = '') AND "
+          "(account_type = 'especes' OR lower(name) LIKE '%liquide%' OR lower(name) LIKE '%caisse%') "
+          'ORDER BY id LIMIT 1',
+        );
+        if (cand.isNotEmpty) {
+          await db.update('accounts', {'role': 'caisse'}, where: 'id = ?', whereArgs: [cand.first['id']]);
+        }
+      }
+      if (cols.any((c) => c['name'] == 'is_locked')) {
+        await db.execute("UPDATE accounts SET is_locked = 0 WHERE role = 'caisse' OR account_type = 'especes'");
+      }
+    } catch (_) {
+      // Réparation de confort : ne doit jamais empêcher l'ouverture.
     }
   }
   

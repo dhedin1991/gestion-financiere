@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/database/database_providers.dart';
+import '../../../../core/ledger/entry_checks.dart';
 import '../../../../core/ledger/operation_service.dart';
+import '../../../../core/utils/money.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/app_error_message.dart';
 import '../../../../core/utils/app_format.dart';
@@ -149,8 +152,25 @@ class _OperationFormSheetState extends ConsumerState<OperationFormSheet> {
 
   Account? _byRole(List<Account> accounts, String role) {
     final m = accounts.where((a) => a.role == role && !a.isArchived).toList();
-    return m.isEmpty ? null : m.first;
+    if (m.isNotEmpty) return m.first;
+    // Compte Liquide dont le rôle a été perdu : reconnu par son type ou son nom.
+    if (role == 'caisse') {
+      final l = accounts.where((a) => a.isLiquid && !a.isArchived).toList();
+      return l.isEmpty ? null : l.first;
+    }
+    return null;
   }
+
+  /// Vrai si l'opération fait SORTIR de l'argent du compte principal.
+  bool get _debitsMain =>
+      _kind == OperationKind.depense ||
+      _kind == OperationKind.retrait ||
+      _kind == OperationKind.transfert ||
+      _kind == OperationKind.epargne ||
+      _kind == OperationKind.rembDette ||
+      _kind == OperationKind.rembCredit ||
+      _kind == OperationKind.achatCredit ||
+      _kind == OperationKind.creanceAccordee;
 
   /// Pré-remplit intelligemment les comptes selon l'opération.
   void _applyDefaults(List<Account> accounts) {
@@ -161,8 +181,8 @@ class _OperationFormSheetState extends ConsumerState<OperationFormSheet> {
     switch (_kind) {
       case OperationKind.retrait:
         final momo = active.where((a) => a.type == AccountType.mobileMoney).toList();
-        _accountId = (momo.isNotEmpty ? momo.first : active.first).id;
-        _toAccountId = (caisse ?? active.firstWhere((a) => a.id != _accountId, orElse: () => active.first)).id;
+        _accountId = momo.isNotEmpty ? momo.first.id : null;
+        _toAccountId = caisse?.id;
         break;
       case OperationKind.epargne:
         final moov = active.where((a) => a.name.trim().toLowerCase() == 'moov').toList();
@@ -170,20 +190,20 @@ class _OperationFormSheetState extends ConsumerState<OperationFormSheet> {
                 (moov.isNotEmpty ? moov.first : null) ??
                 active.firstWhere((a) => a.type == AccountType.epargne, orElse: () => active.first))
             .id;
-        final src = active.where((a) => a.id != _toAccountId).toList();
-        _accountId = (caisse != null && caisse.id != _toAccountId ? caisse : (src.isEmpty ? active.first : src.first)).id;
+        _accountId = (caisse != null && caisse.id != _toAccountId) ? caisse.id : null;
         break;
       case OperationKind.transfert:
-        _accountId ??= active.first.id;
-        final other = active.where((a) => a.id != _accountId).toList();
-        _toAccountId = other.isEmpty ? null : other.first.id;
+        _accountId ??= caisse?.id;
+        _toAccountId = null;
         break;
       default:
-        _accountId ??= (caisse ?? active.first).id;
+        _accountId ??= caisse?.id;
     }
-    if (_accountId == _toAccountId) {
-      final other = active.where((a) => a.id != _accountId).toList();
-      _toAccountId = other.isEmpty ? null : other.first.id;
+    if (_accountId != null && _accountId == _toAccountId) _toAccountId = null;
+    // Un compte verrouillé ne peut pas être le compte débité.
+    if (_debitsMain && _accountId != null) {
+      final a = active.where((x) => x.id == _accountId).toList();
+      if (a.isNotEmpty && !a.first.canBeDebited) _accountId = null;
     }
   }
 
@@ -262,7 +282,11 @@ class _OperationFormSheetState extends ConsumerState<OperationFormSheet> {
     final amount = double.parse(_amount.text.replaceAll(',', '.'));
     final account = accounts.firstWhere((a) => a.id == _accountId);
     final desc = _description.text.trim().isEmpty ? null : _description.text.trim();
+    if (_kind == OperationKind.revenu || _kind == OperationKind.depense) {
+      if (!await _confirmChecks(account, amount)) return;
+    }
     setState(() => _saving = true);
+    int? undoId;
     try {
       final service = ref.read(operationServiceProvider);
       if (_kind == OperationKind.revenu || _kind == OperationKind.depense) {
@@ -271,7 +295,7 @@ class _OperationFormSheetState extends ConsumerState<OperationFormSheet> {
           categoryId = await service.ensureCategory(_op.presetCategory!, 'depense');
         }
         final now = DateTime.now();
-        await ref.read(transactionActionsProvider).create(FinancialTransaction(
+        undoId = await ref.read(transactionActionsProvider).create(FinancialTransaction(
               accountId: _accountId!,
               categoryId: categoryId,
               type: _kind == OperationKind.revenu ? TransactionType.revenu : TransactionType.depense,
@@ -287,7 +311,7 @@ class _OperationFormSheetState extends ConsumerState<OperationFormSheet> {
         if (_kind == OperationKind.achatCredit && _op.presetCategory != null) {
           categoryId = await service.ensureCategory(_op.presetCategory!, 'depense');
         }
-        await service.execute(OperationRequest(
+        undoId = await service.execute(OperationRequest(
           kind: _kind,
           amount: amount,
           date: _date,
@@ -308,10 +332,35 @@ class _OperationFormSheetState extends ConsumerState<OperationFormSheet> {
         ));
       }
       if (mounted) {
+        final messenger = ScaffoldMessenger.of(context);
+        final actions = ref.read(transactionActionsProvider);
+        final isSimple = _kind == OperationKind.revenu || _kind == OperationKind.depense;
+        final money = AppFormat.currency(symbol: account.currency, decimalDigits: 0).format(amount);
+        final text = isSimple
+            ? '${_kind == OperationKind.depense ? 'Dépense' : 'Revenu'} de $money enregistré${_kind == OperationKind.depense ? 'e' : ''} sur ${account.name}'
+            : 'Opération enregistrée — toutes les rubriques sont à jour';
+        final id = undoId;
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Opération enregistrée — toutes les rubriques sont à jour')),
-        );
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text(text),
+            duration: const Duration(seconds: 8),
+            action: id == null
+                ? null
+                : SnackBarAction(
+                    label: 'Annuler',
+                    onPressed: () async {
+                      try {
+                        await actions.delete(id);
+                        await actions.discardLatestTrash();
+                        messenger.showSnackBar(const SnackBar(content: Text('Opération annulée')));
+                      } catch (e) {
+                        messenger.showSnackBar(SnackBar(content: Text(AppErrorMessage.friendly(e))));
+                      }
+                    },
+                  ),
+          ));
       }
     } catch (e) {
       if (mounted) {
@@ -394,7 +443,11 @@ class _OperationFormSheetState extends ConsumerState<OperationFormSheet> {
                       suffixText: accounts.firstWhere((a) => a.id == _accountId, orElse: () => active.first).currency,
                     ),
                     onChanged: (_) {
-                      if (_kind == OperationKind.creditRecu) setState(_updateSuggestedMonthly);
+                      if (_kind == OperationKind.creditRecu) {
+                        setState(_updateSuggestedMonthly);
+                      } else {
+                        setState(() {}); // met à jour le texte du bouton
+                      }
                     },
                     validator: (v) {
                       if (v == null || v.trim().isEmpty) return 'Champ requis';
@@ -441,7 +494,7 @@ class _OperationFormSheetState extends ConsumerState<OperationFormSheet> {
                   const SizedBox(height: 12),
                   FilledButton(
                     onPressed: _saving ? null : () => _submit(accounts),
-                    child: Text(_saving ? 'Enregistrement…' : 'Enregistrer l’opération'),
+                    child: Text(_saving ? 'Enregistrement…' : _submitLabel(accounts)),
                   ),
                 ],
               ),
@@ -452,9 +505,65 @@ class _OperationFormSheetState extends ConsumerState<OperationFormSheet> {
     );
   }
 
+  /// Doublon / montant inhabituel : demande une confirmation (jamais un refus).
+  Future<bool> _confirmChecks(Account account, double amount) async {
+    try {
+      final db = await ref.read(appDatabaseProvider).database;
+      final cents = Money.toCents(amount);
+      final type = _kind == OperationKind.revenu ? 'revenu' : 'depense';
+      final fmt = AppFormat.currency(symbol: account.currency, decimalDigits: 0);
+      if (await EntryChecks.isDuplicate(db, accountId: account.id!, type: type, cents: cents)) {
+        if (!mounted) return false;
+        final ok = await _ask('Doublon possible',
+            'La même opération (${fmt.format(amount)} sur ${account.name}) vient d\u2019être enregistrée il y a un instant. L\u2019enregistrer quand même ?');
+        if (!ok) return false;
+      }
+      final avg = await EntryChecks.unusualAverage(db, type: type, categoryId: _categoryId, cents: cents);
+      if (avg != null) {
+        if (!mounted) return false;
+        final ok = await _ask('Montant inhabituel',
+            '${fmt.format(amount)} est bien plus élevé que ta moyenne habituelle (${fmt.format(Money.fromCents(avg))}). Vérifie le montant : confirmer ?');
+        if (!ok) return false;
+      }
+    } catch (_) {
+      // Contrôle de confort : ne doit jamais empêcher la saisie.
+    }
+    return true;
+  }
+
+  Future<bool> _ask(String title, String message) async {
+    final r = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Corriger')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Enregistrer quand même')),
+        ],
+      ),
+    );
+    return r == true;
+  }
+
+  /// Texte du bouton : annonce le compte exact avant d'enregistrer.
+  String _submitLabel(List<Account> accounts) {
+    final a = accounts.where((x) => x.id == _accountId).toList();
+    final amount = double.tryParse(_amount.text.replaceAll(',', '.'));
+    if (a.isEmpty || amount == null || amount <= 0) return 'Enregistrer l’opération';
+    final money = AppFormat.currency(symbol: a.first.currency, decimalDigits: 0).format(amount);
+    final verb = switch (_kind) {
+      OperationKind.depense => 'la dépense',
+      OperationKind.revenu => 'le revenu',
+      _ => 'l’opération',
+    };
+    return 'Enregistrer $verb de $money sur ${a.first.name}';
+  }
+
   List<Widget> _accountFields(List<Account> active) {
-    Widget dropdown(String label, int? value, ValueChanged<int?> onChanged, {Set<int?> exclude = const {}}) {
-      final items = active.where((a) => !exclude.contains(a.id)).toList();
+    Widget dropdown(String label, int? value, ValueChanged<int?> onChanged,
+        {Set<int?> exclude = const {}, bool onlyDebitable = false}) {
+      final items = active.where((a) => !exclude.contains(a.id) && (!onlyDebitable || a.canBeDebited)).toList();
       return DropdownButtonFormField<int>(
         value: items.any((a) => a.id == value) ? value : null,
         decoration: InputDecoration(labelText: label),
@@ -473,10 +582,33 @@ class _OperationFormSheetState extends ConsumerState<OperationFormSheet> {
     }
 
     return [
-      dropdown(_accountLabel(), _accountId, (v) => setState(() {
-            _accountId = v;
-            if (_toAccountId == v) _toAccountId = null;
-          })),
+      dropdown(
+        _accountLabel(),
+        _accountId,
+        (v) => setState(() {
+          _accountId = v;
+          if (_toAccountId == v) _toAccountId = null;
+        }),
+        onlyDebitable: _debitsMain,
+      ),
+      if (_accountId != null && _kind == OperationKind.depense)
+        Builder(builder: (context) {
+          final a = active.where((x) => x.id == _accountId).toList();
+          if (a.isEmpty || a.first.isLiquid) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(children: [
+              Icon(Icons.info_outline, size: 16, color: context.appColors.warning),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Cette dépense sera retirée de « ${a.first.name} », pas de Liquide.',
+                  style: TextStyle(fontSize: 12, color: context.appColors.warning),
+                ),
+              ),
+            ]),
+          );
+        }),
       if (_needsTo) ...[
         const SizedBox(height: 12),
         dropdown(_toLabel(), _toAccountId, (v) => setState(() => _toAccountId = v), exclude: {_accountId}),

@@ -1,4 +1,6 @@
 import '../../../../core/database/app_database.dart';
+import '../../../trash/trash_service.dart';
+import '../../../../core/ledger/ledger_guard.dart';
 import '../../../../core/utils/money.dart';
 
 /// DAO Transactions.
@@ -116,6 +118,9 @@ class TransactionDao {
     final db = await _appDatabase.database;
     final now = DateTime.now().toIso8601String();
     return db.transaction((txn) async {
+      await LedgerGuard.assertCanDebit(txn, fromAccountId);
+      final d = LedgerGuard.parseDate(depenseData['transaction_date']);
+      if (d != null) await LedgerGuard.assertPeriodOpen(txn, d);
       final depenseId = await txn.insert('transactions', depenseData);
       await txn.update('transactions', {'transfer_group': depenseId},
           where: 'id = ?', whereArgs: [depenseId]);
@@ -143,6 +148,10 @@ class TransactionDao {
     final now = DateTime.now().toIso8601String();
     await db.transaction((txn) async {
       for (final row in rows) {
+        final d = LedgerGuard.parseDate(row['transaction_date']);
+        if (d != null) await LedgerGuard.assertPeriodOpen(txn, d);
+      }
+      for (final row in rows) {
         final signedCents = row['type'] == 'revenu'
             ? (row['amount'] as num).toInt()
             : -(row['amount'] as num).toInt();
@@ -151,6 +160,7 @@ class TransactionDao {
           [signedCents, now, row['account_id']],
         );
       }
+      await TrashService.stash(txn, rows);
       await txn.delete('transactions', where: 'transfer_group = ?', whereArgs: [transferGroup]);
     });
   }
@@ -168,6 +178,9 @@ class TransactionDao {
     }
     final signedCents = Money.toCents(signedAmount);
     return db.transaction((txn) async {
+      if (signedCents < 0) await LedgerGuard.assertCanDebit(txn, data['account_id'] as int);
+      final d = LedgerGuard.parseDate(safeData['transaction_date']);
+      if (d != null) await LedgerGuard.assertPeriodOpen(txn, d);
       final id = await txn.insert('transactions', safeData);
       await txn.rawUpdate(
         'UPDATE accounts SET current_balance = current_balance + ?, updated_at = ? WHERE id = ?',
@@ -182,6 +195,13 @@ class TransactionDao {
     final db = await _appDatabase.database;
     final signedCents = Money.toCents(signedAmount);
     await db.transaction((txn) async {
+      final old = await txn.query('transactions', columns: ['transaction_date'], where: 'id = ?', whereArgs: [id], limit: 1);
+      if (old.isNotEmpty) {
+        final d = LedgerGuard.parseDate(old.first['transaction_date']);
+        if (d != null) await LedgerGuard.assertPeriodOpen(txn, d);
+      }
+      final full = await txn.query('transactions', where: 'id = ?', whereArgs: [id], limit: 1);
+      await TrashService.stash(txn, full);
       await txn.delete('transactions', where: 'id = ?', whereArgs: [id]);
       await txn.rawUpdate(
         'UPDATE accounts SET current_balance = current_balance - ?, updated_at = ? WHERE id = ?',
@@ -209,6 +229,15 @@ class TransactionDao {
     final oldSignedCents = Money.toCents(oldSignedAmount);
     final newSignedCents = Money.toCents(newSignedAmount);
     await db.transaction((txn) async {
+      final old = await txn.query('transactions', columns: ['transaction_date'], where: 'id = ?', whereArgs: [id], limit: 1);
+      if (old.isNotEmpty) {
+        final od = LedgerGuard.parseDate(old.first['transaction_date']);
+        if (od != null) await LedgerGuard.assertPeriodOpen(txn, od);
+      }
+      final nd = LedgerGuard.parseDate(safeNewData['transaction_date']);
+      if (nd != null) await LedgerGuard.assertPeriodOpen(txn, nd);
+      final net = newSignedCents - (oldAccountId == newAccountId ? oldSignedCents : 0);
+      if (net < 0) await LedgerGuard.assertCanDebit(txn, newAccountId);
       await txn.update('transactions', safeNewData, where: 'id = ?', whereArgs: [id]);
 
       // Annule l'ancien effet sur l'ancien compte.

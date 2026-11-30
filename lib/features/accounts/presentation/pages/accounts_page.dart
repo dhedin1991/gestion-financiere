@@ -209,6 +209,7 @@ class _AccountFormSheetState extends ConsumerState<_AccountFormSheet> {
   late final TextEditingController _warnController;
   late final TextEditingController _critController;
   String? _role;
+  bool _locked = false;
   AccountType _selectedType = AccountType.courant;
   String _selectedCurrency = 'XOF';
 
@@ -232,6 +233,7 @@ class _AccountFormSheetState extends ConsumerState<_AccountFormSheet> {
       _selectedType = e.type;
       _selectedCurrency = e.currency;
       _role = e.role;
+      _locked = e.isLocked;
     }
   }
 
@@ -339,6 +341,17 @@ class _AccountFormSheetState extends ConsumerState<_AccountFormSheet> {
                 ),
               ),
             ]),
+            if (_role != 'caisse' && _selectedType != AccountType.especes) ...[
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: Icon(_locked ? Icons.lock : Icons.lock_open_outlined),
+                title: const Text('Verrouiller ce compte'),
+                subtitle: const Text('Verrouillé : aucune sortie d\u2019argent possible (dépense, retrait, transfert sortant…). Les entrées restent permises.'),
+                value: _locked,
+                onChanged: (v) => setState(() => _locked = v),
+              ),
+            ],
             if (isEditing) ...[
               const SizedBox(height: 12),
               TextFormField(
@@ -411,6 +424,7 @@ class _AccountFormSheetState extends ConsumerState<_AccountFormSheet> {
         initialBalance: balance,
         currentBalance: balance,
         role: _role,
+        isLocked: _locked && _role != 'caisse' && _selectedType != AccountType.especes,
         alertWarning: double.tryParse(_warnController.text.replaceAll(',', '.')),
         alertCritical: double.tryParse(_critController.text.replaceAll(',', '.')),
         createdAt: now,
@@ -432,6 +446,7 @@ class _AccountFormSheetState extends ConsumerState<_AccountFormSheet> {
         isArchived: old.isArchived,
         entityId: old.entityId,
         role: _role,
+        isLocked: _locked && _role != 'caisse' && _selectedType != AccountType.especes,
         alertWarning: double.tryParse(_warnController.text.replaceAll(',', '.')),
         alertCritical: double.tryParse(_critController.text.replaceAll(',', '.')),
         createdAt: old.createdAt,

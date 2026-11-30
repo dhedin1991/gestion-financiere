@@ -14,11 +14,43 @@ import '../../../categories/domain/entities/category.dart';
 import '../../../categories/presentation/providers/category_providers.dart';
 import '../../../transactions/domain/entities/transaction.dart';
 import '../../domain/entities/recurring_transaction.dart';
+import '../../data/recurring_transaction_generator.dart';
 import '../providers/recurring_providers.dart';
 import '../widgets/recurring_tile.dart';
 
 class RecurringTransactionsPage extends ConsumerWidget {
   const RecurringTransactionsPage({super.key});
+
+  /// Bandeau des paiements automatiques mis en attente (compte verrouillé
+  /// ou période clôturée) : ils restent dus et seront rejoués au déblocage.
+  Widget _withWarnings(BuildContext context, Widget child) {
+    final warnings = RecurringTransactionGenerator.lastSkipped;
+    if (warnings.isEmpty) return child;
+    final cc = context.appColors;
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: cc.warning.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: cc.warning),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Paiements automatiques en attente', style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              for (final w in warnings) Text('• $w', style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+        Expanded(child: child),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -36,7 +68,9 @@ class RecurringTransactionsPage extends ConsumerWidget {
         icon: const Icon(Icons.add),
         label: const Text('Ajouter'),
       ),
-      body: recurringAsync.when(
+      body: _withWarnings(
+        context,
+        recurringAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, _) => Center(child: Text(AppErrorMessage.friendly(err))),
         data: (items) {
@@ -100,6 +134,7 @@ class RecurringTransactionsPage extends ConsumerWidget {
             },
           );
         },
+      ),
       ),
     );
   }

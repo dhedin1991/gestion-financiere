@@ -37,8 +37,10 @@ class AppDrawer extends StatelessWidget {
       _DrawerItem('Bilans', Icons.bar_chart_outlined, Icons.bar_chart, '/bilans'),
     ];
     final outils = <_DrawerItem>[
+      _DrawerItem('Bloc-notes', Icons.sticky_note_2_outlined, Icons.sticky_note_2, '/notes'),
       _DrawerItem('Calculatrice', Icons.calculate_outlined, Icons.calculate, '/calculator'),
       _DrawerItem('Exporter mes données', Icons.ios_share_outlined, Icons.ios_share, '/export'),
+      _DrawerItem('Corbeille', Icons.delete_outline, Icons.delete, '/trash'),
       _DrawerItem('Sauvegarde & restauration', Icons.backup_outlined, Icons.backup, '/backup'),
       _DrawerItem('Synchronisation Wi-Fi', Icons.wifi_tethering, Icons.wifi_tethering, '/sync'),
       _DrawerItem('Archives', Icons.archive_outlined, Icons.archive, '/archives'),

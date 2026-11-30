@@ -1,3 +1,4 @@
+import '../../../core/ledger/ledger_guard.dart';
 import '../../transactions/domain/entities/transaction.dart';
 import '../../transactions/domain/repositories/transaction_repository.dart';
 import '../domain/repositories/recurring_transaction_repository.dart';
@@ -24,6 +25,11 @@ class RecurringTransactionGenerator {
 
   static Future<int>? _running;
 
+  /// Récurrences mises en attente lors de la dernière génération (compte
+  /// verrouillé ou période clôturée) : rien n'est exécuté ni perdu, la
+  /// récurrence reste due et sera rejouée dès que le blocage est levé.
+  static List<String> lastSkipped = const [];
+
   /// Retourne le nombre de transactions générées.
   ///
   /// Une seule génération à la fois : des appels simultanés (démarrage +
@@ -39,6 +45,7 @@ class RecurringTransactionGenerator {
   Future<int> _generate() async {
     final due = await _recurringRepository.getDue();
     var generatedCount = 0;
+    final skipped = <String>[];
 
     for (final recurring in due) {
       var current = recurring;
@@ -46,19 +53,27 @@ class RecurringTransactionGenerator {
       var occurrences = 0;
 
       while (!current.nextDueDate.isAfter(now) && occurrences < _maxOccurrencesPerRun) {
-        await _transactionRepository.createTransaction(
-          FinancialTransaction(
-            accountId: current.accountId,
-            categoryId: current.categoryId,
-            type: current.type,
-            amount: current.amount,
-            currency: current.currency,
-            description: current.description,
-            transactionDate: current.nextDueDate,
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
+        try {
+          await _transactionRepository.createTransaction(
+            FinancialTransaction(
+              accountId: current.accountId,
+              categoryId: current.categoryId,
+              type: current.type,
+              amount: current.amount,
+              currency: current.currency,
+              description: current.description,
+              transactionDate: current.nextDueDate,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+        } on LockedAccountException catch (e) {
+          skipped.add('${current.description ?? 'Paiement automatique'} : ${e.message}');
+          break;
+        } on ClosedPeriodException catch (e) {
+          skipped.add('${current.description ?? 'Paiement automatique'} : ${e.message}');
+          break;
+        }
         generatedCount++;
         occurrences++;
 
@@ -70,6 +85,7 @@ class RecurringTransactionGenerator {
       }
     }
 
+    lastSkipped = skipped;
     return generatedCount;
   }
 }
