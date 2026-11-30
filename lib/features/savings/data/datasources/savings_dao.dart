@@ -40,7 +40,16 @@ class SavingsDao {
 
   Future<void> delete(int id) async {
     final db = await _appDatabase.database;
-    await db.delete('savings', where: 'id = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      // Supprimer une épargne annule l'effet de ses versements/retraits sur le
+      // compte (comme pour une dette ou un crédit) : sinon le compte restait
+      // « en moins » sans explication. Restaurable depuis la Corbeille.
+      final mv = await txn.query('savings_transactions', columns: ['id'], where: 'savings_id = ?', whereArgs: [id]);
+      for (final m in mv) {
+        await Ledger.unpost(txn, kinds: [LedgerKind.epargneObjectif, LedgerKind.epargne], refId: m['id'] as int);
+      }
+      await txn.delete('savings', where: 'id = ?', whereArgs: [id]);
+    });
   }
 
   Future<List<Map<String, dynamic>>> findTransactionsBySavings(int savingsId) async {

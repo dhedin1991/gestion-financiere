@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../trash/trash_hooks.dart';
+import '../../../../core/ledger/refresh_all.dart';
 
 import '../../../../core/database/database_providers.dart';
 import '../../../entities/presentation/providers/entity_providers.dart';
@@ -113,7 +115,7 @@ class AccountActions {
   }
 
   Future<void> delete(int id) async {
-    await _repository.deleteAccount(id);
+    await TrashHooks.account(_ref.read(appDatabaseProvider), id, () => _repository.deleteAccount(id));
     logAudit(_ref, entityType: 'compte', entityId: id, action: 'delete');
     _refresh();
   }
@@ -130,11 +132,8 @@ class AccountActions {
   }
 
   void _refresh() {
-    // Invalide les providers de lecture pour que l'UI se remette à jour
-    // automatiquement après une action d'écriture.
-    _ref.invalidate(accountsListProvider);
-    _ref.invalidate(globalBalanceProvider);
+    // Un compte modifié ou supprimé touche tous les écrans financiers.
     _ref.invalidate(archivedAccountsListProvider);
-    _ref.invalidate(allAccountsIncludingArchivedProvider);
+    refreshEverything(_ref);
   }
 }

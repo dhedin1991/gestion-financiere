@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../../../core/database/database_providers.dart';
+import '../../../../core/ledger/refresh_all.dart';
+import '../../../trash/trash_hooks.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -224,10 +227,16 @@ class _InvoicePreviewPageState extends ConsumerState<InvoicePreviewPage> {
                       () => repo.setStatus(inv.id!, InvoiceStatus.annulee));
                 case 'uncollect':
                   await _confirm('Annuler l’encaissement ?', 'Le montant sera retiré du compte et la facture rouverte.',
-                      () => repo.uncollect(inv.id!));
+                      () async {
+                        await repo.uncollect(inv.id!);
+                        refreshEverythingWith(ref.invalidate);
+                      });
                 case 'delete':
                   await _confirm('Supprimer la facture ?', 'Définitif. Un éventuel encaissement est aussi annulé sur le compte.',
-                      () => repo.delete(inv.id!), pop: true);
+                      () async {
+                        await TrashHooks.invoice(ref.read(appDatabaseProvider), inv.id!, () => repo.delete(inv.id!));
+                        refreshEverythingWith(ref.invalidate);
+                      }, pop: true);
               }
             },
             itemBuilder: (_) => [

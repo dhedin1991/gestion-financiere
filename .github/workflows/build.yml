@@ -37,6 +37,40 @@ jobs:
           test -f $R/mipmap-anydpi-v26/ic_launcher.xml || { echo "ERREUR : icône adaptative non générée (logo Flutter par défaut)"; exit 1; }
           grep -q 'ic_launcher_background' $R/mipmap-anydpi-v26/ic_launcher.xml
           grep -rq '0B1220' $R/values*/ || { echo "ERREUR : fond marine #0B1220 absent"; exit 1; }
+      - name: Écran de démarrage net (logo haute définition)
+        run: |
+          set -e
+          R=android/app/src/main/res
+          mkdir -p $R/drawable-nodpi $R/drawable $R/values-v31 $R/values-night-v31
+          # Le modèle Flutter étire l'icône du lanceur au démarrage (d'où le logo flou) :
+          # on fournit deux images nettes à leur taille réelle (nodpi = jamais agrandies).
+          cp assets/splash_v31.png $R/drawable-nodpi/splash_v31.png
+          cp assets/splash_legacy.png $R/drawable-nodpi/splash_legacy.png
+          printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<resources>' '    <color name="splash_bg">#0B1220</color>' '</resources>' > $R/values/splash_colors.xml
+          LB='<?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:drawable="@color/splash_bg" />
+              <item>
+                  <bitmap android:gravity="center" android:src="@drawable/splash_legacy" />
+              </item>
+          </layer-list>'
+          echo "$LB" > $R/drawable/launch_background.xml
+          rm -f $R/drawable-v21/launch_background.xml
+          ST='<?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="LaunchTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+                  <item name="android:windowBackground">@drawable/launch_background</item>
+                  <item name="android:windowSplashScreenBackground">@color/splash_bg</item>
+                  <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_v31</item>
+                  <item name="android:windowSplashScreenIconBackgroundColor">@color/splash_bg</item>
+              </style>
+          </resources>'
+          echo "$ST" > $R/values-v31/styles.xml
+          echo "$ST" > $R/values-night-v31/styles.xml
+          test -f $R/drawable-nodpi/splash_v31.png
+          test -f $R/drawable/launch_background.xml
+          grep -q windowSplashScreenAnimatedIcon $R/values-v31/styles.xml
+          echo "--- écran de démarrage"; find $R -name "*splash*" -o -name "launch_background*" | sort
       - run: sed -i 's/id "org.jetbrains.kotlin.android" version "[^"]*"/id "org.jetbrains.kotlin.android" version "1.9.24"/' android/settings.gradle.kts
       - run: sed -i '/android {/a\    ndkVersion = "27.0.12077973"' android/app/build.gradle.kts
       - name: Activer le core library desugaring (requis par flutter_local_notifications)
@@ -91,6 +125,9 @@ jobs:
                   </intent-filter>
               </receiver>
           """
+          # Rendu graphique : moteur Skia (stable) plutôt qu'Impeller, dont le rendu
+          # peut être instable ou planter sur certains téléphones Android.
+          receivers += '<meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false"/>'
           s = s.replace('</application>', receivers + '</application>', 1)
           open(p, 'w', encoding='utf-8').write(s)
           PY

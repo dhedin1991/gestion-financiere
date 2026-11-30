@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/database/database_providers.dart';
+import '../../../trash/trash_hooks.dart';
 
 import '../../../../core/database/database_providers.dart';
 import '../../../accounts/presentation/providers/account_providers.dart';
@@ -65,7 +67,8 @@ class RecurringActions {
   }
 
   Future<void> delete(int id) async {
-    await _repository.delete(id);
+    await TrashHooks.row(_ref.read(appDatabaseProvider), 'recurring_transactions', id,
+        'Paiement automatique n°$id', () => _repository.delete(id));
     _ref.invalidate(allRecurringTransactionsProvider);
   }
 }

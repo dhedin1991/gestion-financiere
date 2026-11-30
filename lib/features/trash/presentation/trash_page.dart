@@ -6,7 +6,7 @@ import '../../../core/database/database_providers.dart';
 import '../../../core/navigation/app_back_button.dart';
 import '../../../core/navigation/app_menu_button.dart';
 import '../../../core/utils/app_error_message.dart';
-import '../../transactions/presentation/providers/transaction_providers.dart';
+import '../../../core/ledger/refresh_all.dart';
 import '../trash_service.dart';
 
 /// Corbeille : opérations supprimées, restaurables pendant 30 jours.
@@ -37,7 +37,7 @@ class _TrashPageState extends ConsumerState<TrashPage> {
     try {
       final db = await ref.read(appDatabaseProvider).database;
       await TrashService.restore(db, item);
-      ref.read(transactionActionsProvider).refresh();
+      refreshEverythingWith(ref.invalidate);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Opération restaurée')));
       }

@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../trash/trash_hooks.dart';
+import '../../../../core/ledger/refresh_all.dart';
 
 import '../../../../core/database/database_providers.dart';
 import '../../../accounts/presentation/providers/account_providers.dart';
@@ -62,40 +64,24 @@ class DebtActions {
   }
 
   Future<void> delete(int id) async {
-    await _repository.deleteDebt(id);
+    await TrashHooks.debt(_ref.read(appDatabaseProvider), id, () => _repository.deleteDebt(id));
     logAudit(_ref, entityType: 'dette', entityId: id, action: 'delete');
     _refresh();
-    // La dette pouvait être liée à un compte et avoir des paiements déjà
-    // appliqués : on rafraîchit systématiquement les comptes par sécurité.
-    _ref.invalidate(accountsListProvider);
-    _ref.invalidate(allAccountsIncludingArchivedProvider);
-    _ref.invalidate(globalBalanceProvider);
   }
 
   Future<void> addPayment(DebtPayment payment, Debt debt) async {
     await _repository.addPayment(payment, debt);
     logAudit(_ref, entityType: 'dette', entityId: debt.id ?? 0, action: 'create', newValue: 'Paiement ${payment.amount} — ${debt.personName}');
-    _ref.invalidate(debtsListProvider);
     _ref.invalidate(debtPaymentsProvider(payment.debtId));
-    if (debt.accountId != null) {
-      _ref.invalidate(accountsListProvider);
-      _ref.invalidate(allAccountsIncludingArchivedProvider);
-      _ref.invalidate(globalBalanceProvider);
-    }
+    _refresh();
   }
 
   Future<void> deletePayment(int paymentId, int debtId, {int? accountId}) async {
-    await _repository.deletePayment(paymentId, debtId);
-    _ref.invalidate(debtsListProvider);
+    await TrashHooks.debtPayment(
+        _ref.read(appDatabaseProvider), paymentId, debtId, () => _repository.deletePayment(paymentId, debtId));
     _ref.invalidate(debtPaymentsProvider(debtId));
-    if (accountId != null) {
-      _ref.invalidate(accountsListProvider);
-      _ref.invalidate(allAccountsIncludingArchivedProvider);
-      _ref.invalidate(globalBalanceProvider);
-    }
+    _refresh();
   }
 
-  void _refresh() {
-    _ref.invalidate(debtsListProvider);
-  }
+  void _refresh() => refreshEverything(_ref);
 }
