@@ -190,7 +190,6 @@ class _OperationFormSheetState extends ConsumerState<OperationFormSheet> {
                 (moov.isNotEmpty ? moov.first : null) ??
                 active.firstWhere((a) => a.type == AccountType.epargne, orElse: () => active.first))
             .id;
-        final src = active.where((a) => a.id != _toAccountId).toList();
         _accountId = (caisse != null && caisse.id != _toAccountId) ? caisse.id : null;
         break;
       case OperationKind.transfert:
