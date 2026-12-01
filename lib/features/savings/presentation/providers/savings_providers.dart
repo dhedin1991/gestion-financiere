@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../trash/trash_hooks.dart';
+import '../../../../core/ledger/refresh_all.dart';
 
 import '../../../../core/database/database_providers.dart';
 import '../../../accounts/presentation/providers/account_providers.dart';
@@ -62,7 +64,7 @@ class SavingsActions {
   }
 
   Future<void> delete(int id) async {
-    await _repository.deleteSavings(id);
+    await TrashHooks.savings(_ref.read(appDatabaseProvider), id, () => _repository.deleteSavings(id));
     logAudit(_ref, entityType: 'epargne', entityId: id, action: 'delete');
     _refresh();
   }
@@ -80,12 +82,11 @@ class SavingsActions {
   }
 
   Future<void> deleteTransaction(int transactionId, int savingsId) async {
-    await _repository.deleteSavingsTransaction(transactionId, savingsId);
+    await TrashHooks.savingsMovement(_ref.read(appDatabaseProvider), transactionId, savingsId,
+        () => _repository.deleteSavingsTransaction(transactionId, savingsId));
     _refresh();
     _ref.invalidate(savingsTransactionsProvider(savingsId));
   }
 
-  void _refresh() {
-    _ref.invalidate(savingsListProvider);
-  }
+  void _refresh() => refreshEverything(_ref);
 }

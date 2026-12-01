@@ -1,24 +1,19 @@
 import '../../features/audit_log/presentation/providers/audit_helper.dart';
 import '../../features/backup/data/version_history_service.dart';
-import '../../features/dashboard/presentation/providers/insights_providers.dart';
-import '../../features/dashboard/presentation/providers/position_providers.dart';
-import '../../features/dashboard/presentation/providers/summary_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../database/database_providers.dart';
 import '../utils/loan_calculator.dart';
 import '../utils/money.dart';
-import '../../features/accounts/presentation/providers/account_providers.dart';
 import '../../features/categories/presentation/providers/category_providers.dart';
 import '../../features/credits/data/models/credit_model.dart';
 import '../../features/credits/domain/entities/credit.dart';
 import '../../features/credits/presentation/providers/credit_providers.dart';
 import '../../features/debts/domain/entities/debt.dart';
 import '../../features/debts/presentation/providers/debt_providers.dart';
-import '../../features/savings/presentation/providers/savings_providers.dart';
-import '../../features/transactions/presentation/providers/transaction_providers.dart';
 import 'ledger.dart';
+import 'refresh_all.dart';
 
 /// Toutes les opérations financières saisissables en UNE seule fois.
 enum OperationKind {
@@ -390,10 +385,18 @@ class OperationService {
       case LedgerKind.creanceAccordee:
       case LedgerKind.achatCredit:
       case LedgerKind.achatCreditDette:
-        if (ref != null) await _ref.read(debtActionsProvider).delete(ref);
+        if (ref != null) {
+          await _ref.read(debtActionsProvider).delete(ref);
+        } else {
+          await _deleteGroup(row); // ancienne écriture sans lien : suppression propre
+        }
         break;
       case LedgerKind.creditRecu:
-        if (ref != null) await _ref.read(creditActionsProvider).delete(ref);
+        if (ref != null) {
+          await _ref.read(creditActionsProvider).delete(ref);
+        } else {
+          await _deleteGroup(row);
+        }
         break;
       case LedgerKind.rembDette:
       case LedgerKind.encaissementCreance:
@@ -402,7 +405,11 @@ class OperationService {
           if (pay.isNotEmpty) {
             final debtId = pay.first['debt_id'] as int;
             await _ref.read(debtActionsProvider).deletePayment(ref, debtId);
+          } else {
+            await _deleteGroup(row);
           }
+        } else {
+          await _deleteGroup(row);
         }
         break;
       case LedgerKind.rembCredit:
@@ -413,7 +420,11 @@ class OperationService {
             final list = await _ref.read(creditRepositoryProvider).getInstallmentsForCredit(creditId);
             final match = list.where((i) => i.id == ref);
             if (match.isNotEmpty) await _ref.read(creditActionsProvider).markInstallmentUnpaid(match.first);
+          } else {
+            await _deleteGroup(row);
           }
+        } else {
+          await _deleteGroup(row);
         }
         break;
       case LedgerKind.facture:
@@ -471,26 +482,6 @@ class OperationService {
 
   void _refreshAll() {
     VersionHistoryService.scheduleSnapshot(_ref.read(appDatabaseProvider));
-    _ref.invalidate(recentTransactionsProvider);
-    _ref.invalidate(filteredTransactionsProvider);
-    _ref.invalidate(monthlyIncomeProvider);
-    _ref.invalidate(monthlyExpenseProvider);
-    _ref.invalidate(accountsListProvider);
-    _ref.invalidate(allAccountsIncludingArchivedProvider);
-    _ref.invalidate(globalBalanceProvider);
-    _ref.invalidate(debtsListProvider);
-    _ref.invalidate(creditsListProvider);
-    _ref.invalidate(savingsListProvider);
-    // Graphiques, synthèses et indicateurs : tout se recalcule après chaque opération.
-    _ref.invalidate(accountHistoriesProvider);
-    _ref.invalidate(netWorthSeriesProvider);
-    _ref.invalidate(ringMetricsProvider);
-    _ref.invalidate(accountTrackingProvider);
-    _ref.invalidate(expenseByCategoryProvider);
-    _ref.invalidate(monthlyFlowsProvider);
-    _ref.invalidate(financialPositionProvider);
-    _ref.invalidate(savingsSummaryProvider);
-    _ref.invalidate(creditsSummaryProvider);
-    _ref.invalidate(debtsSummaryProvider);
+    refreshEverything(_ref);
   }
 }

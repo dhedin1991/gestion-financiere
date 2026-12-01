@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../trash/trash_hooks.dart';
 
 import '../../../../core/database/database_providers.dart';
 import '../../../entities/presentation/providers/entity_providers.dart';
@@ -58,7 +59,8 @@ class PatrimoineActions {
   }
 
   Future<void> delete(int id) async {
-    await _repository.deleteItem(id);
+    await TrashHooks.row(_ref.read(appDatabaseProvider), 'patrimoine_items', id, 'Patrimoine n°$id',
+        () => _repository.deleteItem(id));
     _refresh();
   }
 

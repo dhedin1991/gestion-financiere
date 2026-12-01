@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../trash/trash_hooks.dart';
+import '../../../../core/ledger/refresh_all.dart';
 
 import '../../../../core/database/database_providers.dart';
 import '../../../accounts/presentation/providers/account_providers.dart';
@@ -69,7 +71,7 @@ class CreditActions {
   }
 
   Future<void> delete(int id) async {
-    await _repository.deleteCredit(id);
+    await TrashHooks.credit(_ref.read(appDatabaseProvider), id, () => _repository.deleteCredit(id));
     logAudit(_ref, entityType: 'credit', entityId: id, action: 'delete');
     _refresh();
   }
@@ -105,7 +107,5 @@ class CreditActions {
     _ref.invalidate(globalBalanceProvider);
   }
 
-  void _refresh() {
-    _ref.invalidate(creditsListProvider);
-  }
+  void _refresh() => refreshEverything(_ref);
 }

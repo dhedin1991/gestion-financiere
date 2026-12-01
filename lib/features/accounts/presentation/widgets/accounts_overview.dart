@@ -10,6 +10,7 @@ import '../../../../core/widgets/panel.dart';
 import '../../../dashboard/presentation/pages/home_page.dart';
 import '../../../dashboard/presentation/providers/insights_providers.dart';
 import '../../domain/entities/account.dart';
+import '../pages/account_explain_page.dart';
 import '../providers/account_providers.dart';
 import '../providers/balance_alerts.dart';
 
@@ -117,6 +118,46 @@ class AccountsOverview extends ConsumerWidget {
             ]),
           ),
         ],
+        if (accounts.any((a) => a.currentBalance < 0 && !a.isArchived)) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: colors.negative.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: colors.negative),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(Icons.info_outline, color: colors.negative),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('Compte en moins : d\u2019où ça vient ?',
+                        style: TextStyle(color: colors.negative, fontWeight: FontWeight.w700)),
+                  ),
+                ]),
+                for (final a in accounts.where((a) => a.currentBalance < 0 && !a.isArchived))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(children: [
+                      Expanded(
+                        child: Text(
+                          '${a.name} : ${AppFormat.currency(symbol: a.currency, decimalDigits: 0).format(a.currentBalance)}',
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => AccountExplainPage(accountId: a.id!))),
+                        child: const Text('Pourquoi ?'),
+                      ),
+                    ]),
+                  ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         const _AccountsCharts(),
         const SizedBox(height: 12),
@@ -189,6 +230,18 @@ class _Cards extends ConsumerWidget {
                           ),
                           child: Text(_roleLabel(a), style: const TextStyle(fontSize: 10)),
                         ),
+                      Tooltip(
+                        message: 'Pourquoi ce solde ?',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => AccountExplainPage(accountId: a.id!))),
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Icon(Icons.help_outline, size: 18, color: colors.muted),
+                          ),
+                        ),
+                      ),
                       if (!a.isLiquid)
                         Tooltip(
                           message: a.isLocked ? 'Verrouillé : touche pour déverrouiller' : 'Touche pour verrouiller',

@@ -37,6 +37,7 @@ class SettingsPage extends ConsumerWidget {
           _Group('Données', [
             _Row(Icons.ios_share_outlined, 'Exporter mes données', null, '/export'),
             _Row(Icons.backup_outlined, 'Sauvegarde & restauration', null, '/backup'),
+            _Row(Icons.bug_report_outlined, 'Journal technique', 'Trace des erreurs, à m\u2019envoyer en cas de plantage', '/journal'),
             _Row(Icons.wifi_tethering, 'Synchronisation Wi-Fi',
                 'Fusionne les données de deux appareils', '/sync'),
             _Row(Icons.currency_exchange, 'Taux de change',
