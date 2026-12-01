@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestion_financiere/core/widgets/two_columns.dart';
+import 'package:gestion_financiere/features/backup/presentation/pages/backup_page.dart';
 import 'package:gestion_financiere/features/help/presentation/pages/help_page.dart';
 import 'package:gestion_financiere/features/settings/presentation/pages/chart_settings_page.dart';
 import 'package:gestion_financiere/features/settings/presentation/pages/display_settings_page.dart';
 import 'package:gestion_financiere/features/settings/presentation/pages/settings_page.dart';
+import 'package:gestion_financiere/features/sync/presentation/pages/sync_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Les pages de Paramètres doivent s'afficher sans débordement (« overflow »)
@@ -18,6 +20,8 @@ void main() {
     'Affichage': () => const DisplaySettingsPage(),
     'Graphiques': () => const ChartSettingsPage(),
     'Mode d\'emploi': () => const HelpPage(),
+    'Synchronisation': () => const SyncPage(),
+    'Sauvegarde': () => const BackupPage(),
   };
 
   for (final size in sizes.entries) {
