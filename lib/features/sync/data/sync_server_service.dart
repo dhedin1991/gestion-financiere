@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -25,11 +26,18 @@ import 'dart:convert';
 ///     (empêche un balayage automatique des 10 000 codes possibles).
 class SyncServerService {
   static const int port = 8085;
+
+  /// Port UDP d'annonce : l'autre appareil y envoie « GF_DISCOVER » et ce
+  /// serveur répond avec son nom d'application (détection automatique, plus
+  /// besoin de recopier l'adresse IP).
+  static const int discoveryPort = 8086;
+  static const String discoveryMessage = 'GF_DISCOVER';
   static const Duration sessionDuration = Duration(minutes: 10);
   static const int _maxAttemptsPerIp = 5;
   static const Duration _ipBlockDuration = Duration(minutes: 2);
 
   HttpServer? _server;
+  RawDatagramSocket? _udp;
   String? _pin;
   DateTime? _startedAt;
   final Map<String, int> _failedAttemptsByIp = {};
@@ -72,11 +80,35 @@ class SyncServerService {
     _failedAttemptsByIp.clear();
     _blockedUntilByIp.clear();
     _server = await HttpServer.bind(InternetAddress.anyIPv4, port);
+    await _startDiscoveryResponder();
     _handleRequests();
     return getLocalIpAddress();
   }
 
+  /// Répond aux appels de recherche des autres appareils. Un échec ici
+  /// (port UDP occupé, réseau restreint) n'empêche pas le partage : l'autre
+  /// appareil pourra toujours saisir l'adresse à la main.
+  Future<void> _startDiscoveryResponder() async {
+    try {
+      final socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, discoveryPort, reuseAddress: true);
+      _udp = socket;
+      final reply = utf8.encode(jsonEncode({'app': 'gestion_financiere', 'port': port}));
+      socket.listen((event) {
+        if (event != RawSocketEvent.read) return;
+        final datagram = socket.receive();
+        if (datagram == null) return;
+        if (utf8.decode(datagram.data, allowMalformed: true).trim() == discoveryMessage) {
+          socket.send(reply, datagram.address, datagram.port);
+        }
+      });
+    } catch (e) {
+      AppLogger.debug('Annonce Wi-Fi indisponible : $e', name: 'sync_server');
+    }
+  }
+
   Future<void> stop() async {
+    _udp?.close();
+    _udp = null;
     await _server?.close(force: true);
     _server = null;
     _pin = null;

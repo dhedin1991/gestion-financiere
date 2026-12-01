@@ -81,6 +81,22 @@ class BackupService {
   }
 
   static const _lastExportKey = 'dernier_export_manuel';
+  static const _reminderDaysKey = 'rappel_sauvegarde_jours';
+
+  /// Choix proposés pour la fréquence du rappel d'export.
+  static const reminderChoices = [3, 7, 14, 30];
+
+  /// Fréquence du rappel d'export, en jours (7 par défaut).
+  Future<int> reminderDays() async {
+    final prefs = await SharedPreferences.getInstance();
+    final v = prefs.getInt(_reminderDaysKey);
+    return (v != null && reminderChoices.contains(v)) ? v : 7;
+  }
+
+  Future<void> setReminderDays(int days) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_reminderDaysKey, reminderChoices.contains(days) ? days : 7);
+  }
 
   /// Date du dernier export manuel lancé (null si jamais fait).
   Future<DateTime?> lastExportDate() async {

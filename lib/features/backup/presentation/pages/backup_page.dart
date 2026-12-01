@@ -11,6 +11,7 @@ import '../../../../core/database/database_providers.dart';
 import '../../../../core/navigation/app_back_button.dart';
 import '../../../../core/navigation/app_menu_button.dart';
 import '../../../../core/utils/file_encryption.dart';
+import '../../data/backup_service.dart';
 import '../providers/backup_providers.dart';
 
 class BackupPage extends ConsumerStatefulWidget {
@@ -194,8 +195,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   @override
   Widget build(BuildContext context) {
     final lastExport = ref.watch(lastExportDateProvider).valueOrNull;
+    final reminderDays = ref.watch(reminderDaysProvider).valueOrNull ?? 7;
     final needsReminder =
-        lastExport == null || DateTime.now().difference(lastExport) > const Duration(days: 7);
+        lastExport == null || DateTime.now().difference(lastExport) >= Duration(days: reminderDays);
 
     return Scaffold(
       appBar: AppBar(
@@ -217,7 +219,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                       title: Text(
                         lastExport == null
                             ? 'Aucun export effectué pour l\'instant'
-                            : 'Dernier export il y a plus de 30 jours',
+                            : 'Dernier export il y a ${DateTime.now().difference(lastExport).inDays} jours',
                         style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer),
                       ),
                       subtitle: Text(
@@ -229,6 +231,28 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                     ),
                   ),
                 if (needsReminder) const SizedBox(height: 8),
+
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.notifications_active_outlined),
+                    title: const Text('Rappel de sauvegarde'),
+                    subtitle: const Text('Me rappeler d\'exporter mes données tous les…'),
+                    trailing: DropdownButton<int>(
+                      value: reminderDays,
+                      underline: const SizedBox.shrink(),
+                      items: [
+                        for (final d in BackupService.reminderChoices)
+                          DropdownMenuItem(value: d, child: Text('$d jours')),
+                      ],
+                      onChanged: (v) async {
+                        if (v == null) return;
+                        await ref.read(backupServiceProvider).setReminderDays(v);
+                        ref.invalidate(reminderDaysProvider);
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
 
                 Card(
                   child: Column(

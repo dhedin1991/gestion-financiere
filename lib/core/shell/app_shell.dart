@@ -543,11 +543,12 @@ class _StatusBar extends ConsumerWidget {
     final prefs = ref.watch(displayPrefsProvider);
     final ws = ref.watch(workspaceProvider);
     final lastExport = ref.watch(lastExportDateProvider);
+    final reminderDays = ref.watch(reminderDaysProvider).valueOrNull ?? 7;
 
     Widget? alert;
     lastExport.whenData((d) {
       final days = d == null ? null : DateTime.now().difference(d).inDays;
-      if (days == null || days >= 7) {
+      if (days == null || days >= reminderDays) {
         alert = InkWell(
           onTap: () => context.go('/backup'),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
