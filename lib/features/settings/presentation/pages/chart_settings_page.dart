@@ -109,7 +109,7 @@ class ChartSettingsPage extends ConsumerWidget {
                         decoration: BoxDecoration(color: c, shape: BoxShape.circle),
                       ),
                     const SizedBox(width: 4),
-                    Text(p.label),
+                    Flexible(child: Text(p.label, maxLines: 1, overflow: TextOverflow.ellipsis)),
                   ]),
                 ),
               if (style.presetId == 'perso') const Chip(label: Text('Personnalisée')),
