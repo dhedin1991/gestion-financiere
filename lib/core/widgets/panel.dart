@@ -76,8 +76,10 @@ class SegmentedChips<T> extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: colors.border),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      // Wrap (et non Row) : dans une colonne étroite, les choix passent à la
+      // ligne au lieu de déborder de l'écran.
+      child: Wrap(
+        runSpacing: 2,
         children: [
           for (final v in values)
             InkWell(
