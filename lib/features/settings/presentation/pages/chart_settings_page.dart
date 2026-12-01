@@ -7,6 +7,7 @@ import '../../../../core/theme/chart_style.dart';
 import '../../../../core/theme/theme_providers.dart';
 import '../../../../core/widgets/charts.dart';
 import '../../../../core/widgets/panel.dart';
+import '../../../../core/widgets/two_columns.dart';
 import '../../../dashboard/presentation/pages/home_page.dart' show seriesColor;
 
 /// Personnalisation des graphiques : couleurs (revenus, dépenses, alertes,
@@ -91,7 +92,7 @@ class ChartSettingsPage extends ConsumerWidget {
           ),
           const SizedBox(height: 14),
 
-          // ── Palettes ──
+          TwoColumns(children: [
           Panel(
             title: 'Palettes prêtes à l’emploi',
             child: Wrap(spacing: 8, runSpacing: 8, children: [
@@ -114,9 +115,6 @@ class ChartSettingsPage extends ConsumerWidget {
               if (style.presetId == 'perso') const Chip(label: Text('Personnalisée')),
             ]),
           ),
-          const SizedBox(height: 14),
-
-          // ── Couleurs ──
           Panel(
             title: 'Couleurs',
             child: Column(children: [
@@ -130,9 +128,6 @@ class ChartSettingsPage extends ConsumerWidget {
                   (c) => ctrl.set(style.withColors(line: c)), () => ctrl.set(style.withColors(clearLine: true))),
             ]),
           ),
-          const SizedBox(height: 14),
-
-          // ── Styles ──
           Panel(
             title: 'Style d’affichage',
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -181,8 +176,7 @@ class ChartSettingsPage extends ConsumerWidget {
                 selected: {style.barShape},
                 onSelectionChanged: (v) => ctrl.set(style.copyWith(barShape: v.first)),
               ),
-              const SizedBox(height: 14),
-              Text('Épaisseur des anneaux : ${(style.thickness * 100).round()} %', style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text('Épaisseur des anneaux : ${(style.thickness * 100).round()} %', style: const TextStyle(fontWeight: FontWeight.w600)),
               Slider(
                 min: 0.6,
                 max: 1.6,
@@ -192,6 +186,7 @@ class ChartSettingsPage extends ConsumerWidget {
               ),
             ]),
           ),
+          ]),
           const SizedBox(height: 14),
           OutlinedButton.icon(
             onPressed: ctrl.reset,
