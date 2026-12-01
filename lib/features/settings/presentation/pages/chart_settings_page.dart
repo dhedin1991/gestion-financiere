@@ -55,8 +55,8 @@ class ChartSettingsPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(leading: const AppBackButton(), title: const Text('Graphiques')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: CompactTheme(child: ListView(
+        padding: const EdgeInsets.all(12),
         children: [
           // ── Aperçu en direct ──
           Panel(
@@ -195,7 +195,7 @@ class ChartSettingsPage extends ConsumerWidget {
           ),
           const SizedBox(height: 24),
         ],
-      ),
+      )),
     );
   }
 }

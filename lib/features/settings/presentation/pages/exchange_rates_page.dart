@@ -1,3 +1,4 @@
+import '../../../../core/widgets/two_columns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -80,18 +81,18 @@ class _ExchangeRatesPageState extends ConsumerState<ExchangeRatesPage> {
             );
           }
           final rates = ratesAsync.valueOrNull ?? const {};
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
+          return CompactTwoColumnList(
+            header: [
               const Text(
                 'Saisis manuellement combien vaut 1 unité de chaque devise en XOF. '
                 'Ces taux servent uniquement à estimer ton solde global toutes devises '
                 'confondues sur le Tableau de bord — ils ne sont jamais récupérés '
                 'automatiquement en ligne (l\'app reste 100% hors ligne) et doivent être '
                 'mis à jour à la main quand ils changent.',
-                style: TextStyle(fontSize: 13, color: Colors.grey),
+                style: TextStyle(fontSize: 12, color: Colors.grey),
               ),
-              const SizedBox(height: 16),
+            ],
+            children: [
               for (final currency in currencies)
                 Card(
                   child: ListTile(

@@ -78,8 +78,8 @@ class _JournalPageState extends State<JournalPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: SelectableText(_text, style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
+              padding: const EdgeInsets.all(10),
+              child: SelectableText(_text, style: const TextStyle(fontFamily: 'monospace', fontSize: 10.5)),
             ),
     );
   }
