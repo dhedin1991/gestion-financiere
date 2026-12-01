@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/database/database_providers.dart';
 import '../../../trash/trash_hooks.dart';
 
-import '../../../../core/database/database_providers.dart';
 import '../../../entities/presentation/providers/entity_providers.dart';
 import '../../data/datasources/budget_dao.dart';
 import '../../data/repositories/budget_repository_impl.dart';

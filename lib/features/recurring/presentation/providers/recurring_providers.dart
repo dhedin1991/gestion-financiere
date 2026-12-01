@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/database/database_providers.dart';
 import '../../../trash/trash_hooks.dart';
 
-import '../../../../core/database/database_providers.dart';
 import '../../../accounts/presentation/providers/account_providers.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../data/datasources/recurring_transaction_dao.dart';
