@@ -1,23 +1,17 @@
 import '../../features/audit_log/presentation/providers/audit_helper.dart';
 import '../../features/backup/data/version_history_service.dart';
-import '../../features/dashboard/presentation/providers/insights_providers.dart';
-import '../../features/dashboard/presentation/providers/position_providers.dart';
-import '../../features/dashboard/presentation/providers/summary_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../database/database_providers.dart';
 import '../utils/loan_calculator.dart';
 import '../utils/money.dart';
-import '../../features/accounts/presentation/providers/account_providers.dart';
 import '../../features/categories/presentation/providers/category_providers.dart';
 import '../../features/credits/data/models/credit_model.dart';
 import '../../features/credits/domain/entities/credit.dart';
 import '../../features/credits/presentation/providers/credit_providers.dart';
 import '../../features/debts/domain/entities/debt.dart';
 import '../../features/debts/presentation/providers/debt_providers.dart';
-import '../../features/savings/presentation/providers/savings_providers.dart';
-import '../../features/transactions/presentation/providers/transaction_providers.dart';
 import 'ledger.dart';
 import 'refresh_all.dart';
 
