@@ -1,3 +1,4 @@
+import '../../../../core/widgets/two_columns.dart';
 import 'dart:io';
 import 'versions_page.dart';
 import 'closure_page.dart';
@@ -207,8 +208,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       ),
       body: _busy
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
+          : CompactTwoColumnList(
               children: [
                 if (needsReminder)
                   Card(

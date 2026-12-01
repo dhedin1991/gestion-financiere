@@ -1,3 +1,4 @@
+import '../../../../core/widgets/two_columns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -40,9 +41,8 @@ class ArchivesPage extends ConsumerWidget {
           if (accounts.isEmpty) {
             return const _EmptyState();
           }
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
+          return CompactTwoColumnList(
+            header: [
               Panel(
                 title: 'Comptes archivés (${accounts.length})',
                 child: Text(
@@ -51,7 +51,8 @@ class ArchivesPage extends ConsumerWidget {
                   style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
                 ),
               ),
-              const SizedBox(height: 12),
+            ],
+            children: [
               ...accounts.map((account) => _ArchivedAccountTile(account: account)),
             ],
           );

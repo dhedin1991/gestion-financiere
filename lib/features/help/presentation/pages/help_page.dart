@@ -1,3 +1,4 @@
+import '../../../../core/widgets/two_columns.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/navigation/app_back_button.dart';
@@ -105,21 +106,19 @@ class HelpPage extends StatelessWidget {
         title: const Text('Mode d\'emploi'),
         actions: const [AppMenuButton()],
       ),
-      body: ListView.builder(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        itemCount: _sections.length,
-        itemBuilder: (context, index) {
-          final s = _sections[index];
-          return ExpansionTile(
-            leading: Icon(s.icon, color: Theme.of(context).colorScheme.primary),
-            title: Text(s.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            expandedCrossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(s.body, style: const TextStyle(height: 1.4)),
-            ],
-          );
-        },
+      body: CompactTwoColumnList(
+        children: [
+          for (final s in _sections)
+            ExpansionTile(
+              leading: Icon(s.icon, size: 20, color: Theme.of(context).colorScheme.primary),
+              title: Text(s.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+              childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(s.body, style: const TextStyle(height: 1.35)),
+              ],
+            ),
+        ],
       ),
     );
   }

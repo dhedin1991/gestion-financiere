@@ -1,7 +1,7 @@
+import '../widgets/two_columns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../constants/app_constants.dart';
 import '../navigation/app_back_button.dart';
 import '../navigation/app_menu_button.dart';
 import '../utils/app_error_message.dart';
@@ -31,12 +31,11 @@ class AppInfoPage extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, _) => Center(child: Text(AppErrorMessage.friendly(err))),
         data: (stats) {
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
+          return CompactTwoColumnList(
+            header: [
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.primaryContainer,
                   borderRadius: BorderRadius.circular(16),
@@ -77,9 +76,9 @@ class AppInfoPage extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
               Text('Contenu de l\'application', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 12),
+            ],
+            children: [
               _StatTile(icon: Icons.account_balance_wallet_outlined, label: 'Comptes', value: stats.accountsCount),
               _StatTile(icon: Icons.swap_vert, label: 'Transactions', value: stats.transactionsCount),
               _StatTile(icon: Icons.handshake_outlined, label: 'Dettes & créances', value: stats.debtsCount),
@@ -87,13 +86,6 @@ class AppInfoPage extends ConsumerWidget {
               _StatTile(icon: Icons.savings_outlined, label: 'Épargnes', value: stats.savingsCount),
               _StatTile(icon: Icons.home_work_outlined, label: 'Biens (Patrimoine)', value: stats.patrimoineItemsCount),
               _StatTile(icon: Icons.request_quote_outlined, label: 'Crédits', value: stats.creditsCount),
-              const SizedBox(height: 24),
-              Center(
-                child: Text(
-                  '$kAppName — version 0.1.0',
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-                ),
-              ),
             ],
           );
         },
@@ -112,7 +104,7 @@ class _StatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: EdgeInsets.zero,
       child: ListTile(
         leading: Icon(icon),
         title: Text(label),

@@ -1,3 +1,4 @@
+import '../../../../core/widgets/two_columns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,8 +24,8 @@ class DisplaySettingsPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(leading: const AppBackButton(), title: const Text('Affichage')),
-      body: LayoutBuilder(builder: (context, box) {
-        final wide = box.maxWidth >= 640;
+      body: CompactTheme(child: LayoutBuilder(builder: (context, box) {
+        final wide = box.maxWidth >= 0;
         final left = <Widget>[
           _zoomPanel(context, prefs, ctrl),
           _windowsPanel(context, prefs, ctrl),
@@ -50,7 +51,7 @@ class DisplaySettingsPage extends ConsumerWidget {
             else ...[col(left), col(right)],
           ],
         );
-      }),
+      })),
     );
   }
 

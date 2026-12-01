@@ -55,8 +55,8 @@ class ChartSettingsPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(leading: const AppBackButton(), title: const Text('Graphiques')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: CompactTheme(child: ListView(
+        padding: const EdgeInsets.all(12),
         children: [
           // ── Aperçu en direct ──
           Panel(
@@ -109,7 +109,7 @@ class ChartSettingsPage extends ConsumerWidget {
                         decoration: BoxDecoration(color: c, shape: BoxShape.circle),
                       ),
                     const SizedBox(width: 4),
-                    Text(p.label),
+                    Flexible(child: Text(p.label, maxLines: 1, overflow: TextOverflow.ellipsis)),
                   ]),
                 ),
               if (style.presetId == 'perso') const Chip(label: Text('Personnalisée')),
@@ -133,15 +133,15 @@ class ChartSettingsPage extends ConsumerWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Courbes', style: TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
-              SegmentedButton<ChartLineMode>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: ChartLineMode.smooth, label: Text('Lissée'), icon: Icon(Icons.show_chart)),
-                  ButtonSegment(value: ChartLineMode.straight, label: Text('Droite'), icon: Icon(Icons.timeline)),
-                  ButtonSegment(value: ChartLineMode.step, label: Text('Escalier'), icon: Icon(Icons.stairs_outlined)),
-                ],
-                selected: {style.lineMode},
-                onSelectionChanged: (v) => ctrl.set(style.copyWith(lineMode: v.first)),
+              SegmentedChips<ChartLineMode>(
+                values: const [ChartLineMode.smooth, ChartLineMode.straight, ChartLineMode.step],
+                selected: style.lineMode,
+                labelOf: (m) => switch (m) {
+                  ChartLineMode.smooth => 'Lissée',
+                  ChartLineMode.straight => 'Droite',
+                  ChartLineMode.step => 'Escalier',
+                },
+                onChanged: (m) => ctrl.set(style.copyWith(lineMode: m)),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -166,17 +166,18 @@ class ChartSettingsPage extends ConsumerWidget {
               const SizedBox(height: 6),
               const Text('Barres', style: TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
-              SegmentedButton<ChartBarShape>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: ChartBarShape.rounded, label: Text('Arrondies')),
-                  ButtonSegment(value: ChartBarShape.square, label: Text('Carrées')),
-                  ButtonSegment(value: ChartBarShape.pill, label: Text('Capsules')),
-                ],
-                selected: {style.barShape},
-                onSelectionChanged: (v) => ctrl.set(style.copyWith(barShape: v.first)),
+              SegmentedChips<ChartBarShape>(
+                values: const [ChartBarShape.rounded, ChartBarShape.square, ChartBarShape.pill],
+                selected: style.barShape,
+                labelOf: (m) => switch (m) {
+                  ChartBarShape.rounded => 'Arrondies',
+                  ChartBarShape.square => 'Carrées',
+                  ChartBarShape.pill => 'Capsules',
+                },
+                onChanged: (m) => ctrl.set(style.copyWith(barShape: m)),
               ),
-                  Text('Épaisseur des anneaux : ${(style.thickness * 100).round()} %', style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Text('Épaisseur des anneaux : ${(style.thickness * 100).round()} %', style: const TextStyle(fontWeight: FontWeight.w600)),
               Slider(
                 min: 0.6,
                 max: 1.6,
@@ -195,7 +196,7 @@ class ChartSettingsPage extends ConsumerWidget {
           ),
           const SizedBox(height: 24),
         ],
-      ),
+      )),
     );
   }
 }

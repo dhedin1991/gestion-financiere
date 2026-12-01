@@ -1,3 +1,4 @@
+import '../../../../core/widgets/two_columns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -100,7 +101,7 @@ class IntegrityPage extends ConsumerWidget {
         error: (e, _) => Center(child: Text('$e')),
         data: (gaps) {
           final bad = gaps.where((g) => g.diffCents != 0).toList();
-          return ListView(padding: const EdgeInsets.all(16), children: [
+          return CompactTwoColumnList(header: [
             Card(
               child: ListTile(
                 leading: Icon(bad.isEmpty ? Icons.verified_outlined : Icons.warning_amber_rounded, color: bad.isEmpty ? c.positive : c.warning),
@@ -108,7 +109,7 @@ class IntegrityPage extends ConsumerWidget {
                 subtitle: const Text('Solde affiché comparé à : solde initial + toutes les écritures.'),
               ),
             ),
-            const SizedBox(height: 8),
+          ], children: [
             for (final g in bad)
               Card(
                 child: ListTile(

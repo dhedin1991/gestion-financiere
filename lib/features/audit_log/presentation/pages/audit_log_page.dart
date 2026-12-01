@@ -92,17 +92,60 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
 
           final items = <Object>['summary', 'filters'];
           String? lastDay;
+          final pending = <Map<String, Object?>>[];
+          void flush() {
+            if (pending.isEmpty) return;
+            items.add(List<Map<String, Object?>>.of(pending));
+            pending.clear();
+          }
+
           for (final e in shown) {
             final d = '${e['date']}';
             if (d != lastDay) {
+              flush();
               items.add(d);
               lastDay = d;
             }
-            items.add(e);
+            pending.add(e);
+            if (pending.length == 2) flush();
+          }
+          flush();
+
+          // Une fiche d'activité, version compacte (deux par ligne).
+          Widget entryCard(Map<String, Object?> e) {
+            final action = e['action'] as String;
+            final entityType = e['entity_type'] as String;
+            DateTime? parsed;
+            try {
+              parsed = DateTime.parse('${e['date']}T${e['time']}');
+            } catch (_) {}
+            final detail = action == 'delete' ? e['old_value'] : e['new_value'];
+            final col = _actionColor(context, action);
+            return Card(
+              margin: EdgeInsets.zero,
+              child: ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                horizontalTitleGap: 8,
+                leading: CircleAvatar(
+                  radius: 15,
+                  backgroundColor: col.withValues(alpha: 0.15),
+                  child: Icon(_actionIcon(action), color: col, size: 16),
+                ),
+                title: Text('${_actionLabel(action)} — $entityType',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
+                subtitle: detail == null
+                    ? null
+                    : Text('$detail', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+                trailing: parsed == null
+                    ? null
+                    : Text(timeFmt.format(parsed), style: TextStyle(color: colors.muted, fontSize: 11)),
+              ),
+            );
           }
 
           return ListView.builder(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             itemCount: items.length,
             itemBuilder: (context, i) {
               final it = items[i];
@@ -149,25 +192,16 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
                   child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: colors.muted)),
                 );
               }
-              final e = it as Map<String, Object?>;
-              final action = e['action'] as String;
-              final entityType = e['entity_type'] as String;
-              DateTime? parsed;
-              try {
-                parsed = DateTime.parse('${e['date']}T${e['time']}');
-              } catch (_) {}
-              final detail = action == 'delete' ? e['old_value'] : e['new_value'];
-              final col = _actionColor(context, action);
-              return Card(
-                margin: const EdgeInsets.only(bottom: 6),
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: col.withValues(alpha: 0.15),
-                    child: Icon(_actionIcon(action), color: col, size: 20),
-                  ),
-                  title: Text('${_actionLabel(action)} — $entityType'),
-                  subtitle: detail == null ? null : Text('$detail'),
-                  trailing: parsed == null ? null : Text(timeFmt.format(parsed), style: TextStyle(color: colors.muted, fontSize: 12)),
+              final pair = it as List<Map<String, Object?>>;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: entryCard(pair[0])),
+                    const SizedBox(width: 8),
+                    Expanded(child: pair.length > 1 ? entryCard(pair[1]) : const SizedBox.shrink()),
+                  ],
                 ),
               );
             },

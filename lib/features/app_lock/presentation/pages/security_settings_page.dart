@@ -1,3 +1,4 @@
+import '../../../../core/widgets/two_columns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -25,7 +26,7 @@ class SecuritySettingsPage extends ConsumerWidget {
         title: const Text('Sécurité'),
         actions: const [AppMenuButton()],
       ),
-      body: ListView(
+      body: CompactTwoColumnList(
         children: [
           const ListTile(
             leading: Icon(Icons.lock_outline),

@@ -12,6 +12,8 @@ import '../../../../core/utils/external_activity_guard.dart';
 import '../../../../core/utils/file_encryption.dart';
 import '../../../backup/presentation/providers/backup_providers.dart';
 import '../../../../core/navigation/app_back_button.dart';
+import '../../../../core/widgets/panel.dart';
+import '../../../../core/widgets/two_columns.dart';
 import '../../../../core/navigation/app_menu_button.dart';
 import '../providers/sync_providers.dart';
 import 'package:intl/intl.dart';
@@ -49,8 +51,8 @@ class _SyncPageState extends ConsumerState<SyncPage> {
         title: const Text('Synchronisation Wi-Fi'),
         actions: const [AppMenuButton()],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: CompactTheme(child: ListView(
+        padding: const EdgeInsets.all(12),
         children: [
           Card(
             color: Colors.amber.withValues(alpha: 0.15),
@@ -76,9 +78,47 @@ class _SyncPageState extends ConsumerState<SyncPage> {
               ),
             ),
           ),
-          const SizedBox(height: 24),
-
-          // ---------- SECTION 1 : Partager mes données ----------
+          const SizedBox(height: 10),
+          if (syncState.status == SyncStatus.connecting) ...[
+            const _StatusCard(
+              icon: Icons.search,
+              color: Colors.blue,
+              message: 'Recherche de l\'appareil...',
+              loading: true,
+            ),
+          ] else if (syncState.status == SyncStatus.syncing) ...[
+            const _StatusCard(
+              icon: Icons.sync,
+              color: Colors.blue,
+              message: 'Synchronisation en cours, ne ferme pas l\'application...',
+              loading: true,
+            ),
+          ] else if (syncState.status == SyncStatus.success) ...[
+            _StatusCard(
+              icon: Icons.check_circle,
+              color: Colors.green,
+              message: syncState.mergeSummary == null
+                  ? 'Synchronisation réussie ! Redémarre l\'application pour voir les nouvelles données.'
+                  : 'Fusion réussie ! ${_summarize(syncState.mergeSummary!)}',
+              loading: false,
+              onDismiss: controller.reset,
+            ),
+          ] else if (syncState.status == SyncStatus.error) ...[
+            _StatusCard(
+              icon: Icons.error_outline,
+              color: Colors.red,
+              message: syncState.errorMessage ?? 'Une erreur est survenue.',
+              loading: false,
+              onDismiss: controller.reset,
+            ),
+          ],
+          const SizedBox(height: 10),
+          TwoColumns(breakpoint: 0, gap: 10, children: [
+          Panel(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
           Text('1. Partager les données de cet appareil', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           Text(
@@ -132,11 +172,14 @@ class _SyncPageState extends ConsumerState<SyncPage> {
             ),
           ],
 
-          const SizedBox(height: 32),
-          const Divider(),
-          const SizedBox(height: 24),
-
-          // ---------- SECTION 2 : Recevoir des données ----------
+              ],
+            ),
+          ),
+          Panel(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
           Text('2. Recevoir les données d\'un autre appareil', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           Text(
@@ -208,11 +251,14 @@ class _SyncPageState extends ConsumerState<SyncPage> {
             label: const Text('Recevoir les données'),
           ),
 
-          const SizedBox(height: 32),
-          const Divider(),
-          const SizedBox(height: 24),
-
-          // ---------- SECTION 3 : Transfert par fichier ----------
+              ],
+            ),
+          ),
+          Panel(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
           Text('3. Transfert par fichier chiffré', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           Text(
@@ -241,44 +287,12 @@ class _SyncPageState extends ConsumerState<SyncPage> {
           if (_fileBusy)
             const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
 
-          const SizedBox(height: 24),
-
-          // ---------- Statut ----------
-          if (syncState.status == SyncStatus.connecting) ...[
-            const _StatusCard(
-              icon: Icons.search,
-              color: Colors.blue,
-              message: 'Recherche de l\'appareil...',
-              loading: true,
+              ],
             ),
-          ] else if (syncState.status == SyncStatus.syncing) ...[
-            const _StatusCard(
-              icon: Icons.sync,
-              color: Colors.blue,
-              message: 'Synchronisation en cours, ne ferme pas l\'application...',
-              loading: true,
-            ),
-          ] else if (syncState.status == SyncStatus.success) ...[
-            _StatusCard(
-              icon: Icons.check_circle,
-              color: Colors.green,
-              message: syncState.mergeSummary == null
-                  ? 'Synchronisation réussie ! Redémarre l\'application pour voir les nouvelles données.'
-                  : 'Fusion réussie ! ${_summarize(syncState.mergeSummary!)}',
-              loading: false,
-              onDismiss: controller.reset,
-            ),
-          ] else if (syncState.status == SyncStatus.error) ...[
-            _StatusCard(
-              icon: Icons.error_outline,
-              color: Colors.red,
-              message: syncState.errorMessage ?? 'Une erreur est survenue.',
-              loading: false,
-              onDismiss: controller.reset,
-            ),
-          ],
+          ),
+          ]),
         ],
-      ),
+      )),
     );
   }
 
