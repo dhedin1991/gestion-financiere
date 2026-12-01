@@ -1,6 +1,16 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/database/database_providers.dart';
+import '../../../../core/ledger/refresh_all.dart';
+import '../../../../core/utils/app_error_message.dart';
+import '../../../../core/utils/external_activity_guard.dart';
+import '../../../../core/utils/file_encryption.dart';
+import '../../../backup/presentation/providers/backup_providers.dart';
 import '../../../../core/navigation/app_back_button.dart';
 import '../../../../core/navigation/app_menu_button.dart';
 import '../providers/sync_providers.dart';
@@ -16,6 +26,10 @@ class SyncPage extends ConsumerStatefulWidget {
 class _SyncPageState extends ConsumerState<SyncPage> {
   final _ipController = TextEditingController();
   final _pinController = TextEditingController();
+  bool _searching = false;
+  bool _searchDone = false;
+  List<String> _found = const [];
+  bool _fileBusy = false;
 
   @override
   void dispose() {
@@ -48,12 +62,13 @@ class _SyncPageState extends ConsumerState<SyncPage> {
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'La synchronisation remplace TOUTES les données de l\'appareil '
-                      'qui reçoit par celles de l\'appareil qui partage. Assure-toi de '
-                      'partager depuis l\'appareil qui a les données les plus à jour.\n\n'
-                      'Le partage n\'est actif que 10 minutes et n\'utilise pas de '
-                      'chiffrement : ne l\'utilise que sur un réseau Wi-Fi de confiance '
-                      '(domicile, bureau), pas sur un Wi-Fi public.',
+                      'Par défaut, la synchronisation FUSIONNE les données des deux appareils : '
+                      'rien n\'est perdu d\'un côté ni de l\'autre. Le remplacement complet reste '
+                      'possible mais demande une confirmation. Une copie de sécurité est toujours '
+                      'faite avant.\n\n'
+                      'Le partage Wi-Fi n\'est actif que 10 minutes et n\'est pas chiffré : '
+                      'utilise-le sur un Wi-Fi de confiance (domicile, bureau). Sur un réseau '
+                      'public, préfère le transfert par fichier chiffré (section 3).',
                       style: TextStyle(fontSize: 13),
                     ),
                   ),
@@ -126,9 +141,43 @@ class _SyncPageState extends ConsumerState<SyncPage> {
           const SizedBox(height: 8),
           Text(
             'Utilise cette option sur l\'appareil à mettre à jour. '
-            'Toutes ses données actuelles seront remplacées.',
+            'Tu choisiras ensuite de fusionner (recommandé) ou de remplacer.',
             style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
           ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _searching ? null : _search,
+            icon: _searching
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.travel_explore),
+            label: Text(_searching ? 'Recherche en cours…' : 'Rechercher les appareils sur le Wi-Fi'),
+          ),
+          if (_searchDone && _found.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Aucun appareil trouvé. Vérifie que le partage est démarré sur l\'autre appareil, '
+                'que les deux sont sur le même Wi-Fi (pare-feu Windows : autorise l\'application), '
+                'ou saisis l\'adresse à la main.',
+                style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+              ),
+            ),
+          if (_found.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  for (final ip in _found)
+                    ChoiceChip(
+                      avatar: const Icon(Icons.devices, size: 18),
+                      label: Text(ip),
+                      selected: _ipController.text.trim() == ip,
+                      onSelected: (_) => setState(() => _ipController.text = ip),
+                    ),
+                ],
+              ),
+            ),
           const SizedBox(height: 12),
           TextField(
             controller: _ipController,
@@ -156,8 +205,41 @@ class _SyncPageState extends ConsumerState<SyncPage> {
                 ? null
                 : () => _confirmAndSync(context, controller),
             icon: const Icon(Icons.download),
-            label: const Text('Recevoir et remplacer mes données'),
+            label: const Text('Recevoir les données'),
           ),
+
+          const SizedBox(height: 32),
+          const Divider(),
+          const SizedBox(height: 24),
+
+          // ---------- SECTION 3 : Transfert par fichier ----------
+          Text('3. Transfert par fichier chiffré', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          Text(
+            'Sans réseau commun : exporte un fichier protégé par mot de passe, envoie-le toi-même '
+            '(WhatsApp, e-mail, Drive…), puis importe-le sur l\'autre appareil. '
+            'L\'import fusionne toujours : rien n\'est écrasé.',
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: _fileBusy ? null : _exportFile,
+                icon: const Icon(Icons.upload_file),
+                label: const Text('Exporter un fichier'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _fileBusy ? null : _importFile,
+                icon: const Icon(Icons.file_download_outlined),
+                label: const Text('Importer et fusionner'),
+              ),
+            ],
+          ),
+          if (_fileBusy)
+            const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
 
           const SizedBox(height: 24),
 
@@ -198,6 +280,139 @@ class _SyncPageState extends ConsumerState<SyncPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _search() async {
+    setState(() {
+      _searching = true;
+      _searchDone = false;
+    });
+    List<String> found = const [];
+    try {
+      found = await ref.read(syncClientServiceProvider).discover();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _searching = false;
+      _searchDone = true;
+      _found = found;
+      if (found.length == 1) _ipController.text = found.first;
+    });
+  }
+
+  Future<String?> _askPassword(String title, {bool confirm = false}) {
+    final controller = TextEditingController();
+    final confirmController = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: controller,
+              obscureText: true,
+              autofocus: true,
+              enableSuggestions: false,
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'Mot de passe (4 caractères minimum)'),
+            ),
+            if (confirm)
+              TextField(
+                controller: confirmController,
+                obscureText: true,
+                enableSuggestions: false,
+                autocorrect: false,
+                decoration: const InputDecoration(labelText: 'Confirmer le mot de passe'),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Annuler')),
+          FilledButton(
+            onPressed: () {
+              final pw = controller.text.trim();
+              if (pw.length < 4 || (confirm && pw != confirmController.text.trim())) {
+                ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(
+                  content: Text(pw.length < 4
+                      ? 'Le mot de passe doit faire au moins 4 caractères.'
+                      : 'Les deux mots de passe ne sont pas identiques.'),
+                ));
+                return;
+              }
+              Navigator.of(dialogContext).pop(pw);
+            },
+            child: const Text('Valider'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _exportFile() async {
+    final password = await _askPassword('Protéger le fichier', confirm: true);
+    if (password == null || !mounted) return;
+    setState(() => _fileBusy = true);
+    try {
+      await ref.read(backupServiceProvider).exportBackup(password: password);
+      ref.invalidate(lastExportDateProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Fichier chiffré prêt. Retiens bien le mot de passe : il sera demandé à l\'import.'),
+        ));
+      }
+    } catch (e) {
+      if (mounted) AppErrorMessage.showSnackBar(context, e);
+    } finally {
+      if (mounted) setState(() => _fileBusy = false);
+    }
+  }
+
+  Future<void> _importFile() async {
+    final picked = await ExternalActivityGuard.run(() => FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['enc', 'db'],
+          dialogTitle: 'Choisir le fichier exporté par l\'autre appareil',
+        ));
+    final path = picked?.files.single.path;
+    if (path == null || !mounted) return;
+
+    setState(() => _fileBusy = true);
+    try {
+      Uint8List bytes = await File(path).readAsBytes();
+      if (path.toLowerCase().endsWith('.enc')) {
+        setState(() => _fileBusy = false);
+        final password = await _askPassword('Mot de passe du fichier');
+        if (password == null || !mounted) return;
+        setState(() => _fileBusy = true);
+        bytes = FileEncryption.decryptBytes(bytes, password);
+      }
+      final added = await ref
+          .read(syncClientServiceProvider)
+          .mergeFromBytes(bytes, ref.read(appDatabaseProvider), source: 'fichier');
+      ref.invalidate(appDatabaseProvider);
+      refreshEverythingWith(ref.invalidate);
+      if (!mounted) return;
+      showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Fusion réussie'),
+          content: Text(_summarize(added)),
+          actions: [
+            FilledButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('OK')),
+          ],
+        ),
+      );
+    } on FileEncryptionException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } catch (e) {
+      if (mounted) AppErrorMessage.showSnackBar(context, e);
+    } finally {
+      if (mounted) setState(() => _fileBusy = false);
+    }
   }
 
   String _summarize(Map<String, int> added) {

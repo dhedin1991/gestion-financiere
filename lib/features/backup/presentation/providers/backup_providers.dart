@@ -21,3 +21,8 @@ final autoBackupBootstrapProvider = FutureProvider<void>((ref) async {
 final lastExportDateProvider = FutureProvider.autoDispose<DateTime?>((ref) async {
   return ref.watch(backupServiceProvider).lastExportDate();
 });
+
+/// Fréquence (en jours) du rappel d'export, réglable dans Sauvegarde.
+final reminderDaysProvider = FutureProvider.autoDispose<int>((ref) async {
+  return ref.watch(backupServiceProvider).reminderDays();
+});
