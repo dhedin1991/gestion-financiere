@@ -45,15 +45,7 @@ class _SyncPageState extends ConsumerState<SyncPage> {
     final syncState = ref.watch(syncControllerProvider);
     final controller = ref.read(syncControllerProvider.notifier);
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: const AppBackButton(),
-        title: const Text('Synchronisation Wi-Fi'),
-        actions: const [AppMenuButton()],
-      ),
-      body: CompactTheme(child: ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
+    final note = <Widget>[
           Card(
             color: Colors.amber.withValues(alpha: 0.15),
             child: const Padding(
@@ -78,47 +70,8 @@ class _SyncPageState extends ConsumerState<SyncPage> {
               ),
             ),
           ),
-          const SizedBox(height: 10),
-          if (syncState.status == SyncStatus.connecting) ...[
-            const _StatusCard(
-              icon: Icons.search,
-              color: Colors.blue,
-              message: 'Recherche de l\'appareil...',
-              loading: true,
-            ),
-          ] else if (syncState.status == SyncStatus.syncing) ...[
-            const _StatusCard(
-              icon: Icons.sync,
-              color: Colors.blue,
-              message: 'Synchronisation en cours, ne ferme pas l\'application...',
-              loading: true,
-            ),
-          ] else if (syncState.status == SyncStatus.success) ...[
-            _StatusCard(
-              icon: Icons.check_circle,
-              color: Colors.green,
-              message: syncState.mergeSummary == null
-                  ? 'Synchronisation réussie ! Redémarre l\'application pour voir les nouvelles données.'
-                  : 'Fusion réussie ! ${_summarize(syncState.mergeSummary!)}',
-              loading: false,
-              onDismiss: controller.reset,
-            ),
-          ] else if (syncState.status == SyncStatus.error) ...[
-            _StatusCard(
-              icon: Icons.error_outline,
-              color: Colors.red,
-              message: syncState.errorMessage ?? 'Une erreur est survenue.',
-              loading: false,
-              onDismiss: controller.reset,
-            ),
-          ],
-          const SizedBox(height: 10),
-          TwoColumns(breakpoint: 0, gap: 10, children: [
-          Panel(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+    ];
+    final section1 = <Widget>[
           Text('1. Partager les données de cet appareil', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           Text(
@@ -172,14 +125,8 @@ class _SyncPageState extends ConsumerState<SyncPage> {
             ),
           ],
 
-              ],
-            ),
-          ),
-          Panel(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+    ];
+    final section2 = <Widget>[
           Text('2. Recevoir les données d\'un autre appareil', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           Text(
@@ -251,14 +198,8 @@ class _SyncPageState extends ConsumerState<SyncPage> {
             label: const Text('Recevoir les données'),
           ),
 
-              ],
-            ),
-          ),
-          Panel(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+    ];
+    final section3 = <Widget>[
           Text('3. Transfert par fichier chiffré', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           Text(
@@ -287,12 +228,95 @@ class _SyncPageState extends ConsumerState<SyncPage> {
           if (_fileBusy)
             const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
 
+    ];
+    final status = <Widget>[
+          if (syncState.status == SyncStatus.connecting) ...[
+            const _StatusCard(
+              icon: Icons.search,
+              color: Colors.blue,
+              message: 'Recherche de l\'appareil...',
+              loading: true,
+            ),
+          ] else if (syncState.status == SyncStatus.syncing) ...[
+            const _StatusCard(
+              icon: Icons.sync,
+              color: Colors.blue,
+              message: 'Synchronisation en cours, ne ferme pas l\'application...',
+              loading: true,
+            ),
+          ] else if (syncState.status == SyncStatus.success) ...[
+            _StatusCard(
+              icon: Icons.check_circle,
+              color: Colors.green,
+              message: syncState.mergeSummary == null
+                  ? 'Synchronisation réussie ! Redémarre l\'application pour voir les nouvelles données.'
+                  : 'Fusion réussie ! ${_summarize(syncState.mergeSummary!)}',
+              loading: false,
+              onDismiss: controller.reset,
+            ),
+          ] else if (syncState.status == SyncStatus.error) ...[
+            _StatusCard(
+              icon: Icons.error_outline,
+              color: Colors.red,
+              message: syncState.errorMessage ?? 'Une erreur est survenue.',
+              loading: false,
+              onDismiss: controller.reset,
+            ),
+          ],
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: const AppBackButton(),
+        title: const Text('Synchronisation Wi-Fi'),
+        actions: const [AppMenuButton()],
+      ),
+      body: isDesktopLayout
+          // Windows : deux colonnes compactes.
+          ? CompactTheme(
+              child: ListView(
+                padding: const EdgeInsets.all(12),
+                children: [
+                  ...note,
+                  const SizedBox(height: 10),
+                  ...status,
+                  const SizedBox(height: 10),
+                  TwoColumns(gap: 10, children: [
+              Panel(
+                padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: section1),
+              ),
+              Panel(
+                padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: section2),
+              ),
+              Panel(
+                padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: section3),
+              ),
+                  ]),
+                ],
+              ),
+            )
+          // Téléphone : affichage d'origine, une colonne.
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                ...note,
+                const SizedBox(height: 24),
+                ...section1,
+                const SizedBox(height: 32),
+                const Divider(),
+                const SizedBox(height: 24),
+                ...section2,
+                const SizedBox(height: 32),
+                const Divider(),
+                const SizedBox(height: 24),
+                ...section3,
+                const SizedBox(height: 24),
+                ...status,
               ],
             ),
-          ),
-          ]),
-        ],
-      )),
     );
   }
 

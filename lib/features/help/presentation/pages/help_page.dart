@@ -107,15 +107,16 @@ class HelpPage extends StatelessWidget {
         actions: const [AppMenuButton()],
       ),
       body: CompactTwoColumnList(
+        mobilePadding: const EdgeInsets.symmetric(vertical: 8),
         children: [
           for (final s in _sections)
             ExpansionTile(
-              leading: Icon(s.icon, size: 20, color: Theme.of(context).colorScheme.primary),
+              leading: Icon(s.icon, size: isDesktopLayout ? 20 : null, color: Theme.of(context).colorScheme.primary),
               title: Text(s.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-              childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              childrenPadding: isDesktopLayout ? const EdgeInsets.fromLTRB(12, 0, 12, 12) : const EdgeInsets.fromLTRB(16, 0, 16, 16),
               expandedCrossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(s.body, style: const TextStyle(height: 1.35)),
+                Text(s.body, style: TextStyle(height: isDesktopLayout ? 1.35 : 1.4)),
               ],
             ),
         ],

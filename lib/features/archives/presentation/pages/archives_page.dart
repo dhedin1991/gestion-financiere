@@ -51,6 +51,7 @@ class ArchivesPage extends ConsumerWidget {
                   style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
                 ),
               ),
+              const SizedBox(height: 12),
             ],
             children: [
               ...accounts.map((account) => _ArchivedAccountTile(account: account)),

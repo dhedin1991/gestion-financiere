@@ -56,7 +56,7 @@ class ChartSettingsPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(leading: const AppBackButton(), title: const Text('Graphiques')),
       body: CompactTheme(child: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: EdgeInsets.all(isDesktopLayout ? 12 : 16),
         children: [
           // ── Aperçu en direct ──
           Panel(
@@ -92,7 +92,7 @@ class ChartSettingsPage extends ConsumerWidget {
           ),
           const SizedBox(height: 14),
 
-          TwoColumns(children: [
+          TwoColumns(gap: 14, children: [
           Panel(
             title: 'Palettes prêtes à l’emploi',
             child: Wrap(spacing: 8, runSpacing: 8, children: [
@@ -133,7 +133,11 @@ class ChartSettingsPage extends ConsumerWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Courbes', style: TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
-              SegmentedChips<ChartLineMode>(
+              isDesktopLayout
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: SegmentedChips<ChartLineMode>(
                 values: const [ChartLineMode.smooth, ChartLineMode.straight, ChartLineMode.step],
                 selected: style.lineMode,
                 labelOf: (m) => switch (m) {
@@ -143,6 +147,17 @@ class ChartSettingsPage extends ConsumerWidget {
                 },
                 onChanged: (m) => ctrl.set(style.copyWith(lineMode: m)),
               ),
+                    )
+                  : SegmentedButton<ChartLineMode>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(value: ChartLineMode.smooth, label: Text('Lissée'), icon: Icon(Icons.show_chart)),
+                        ButtonSegment(value: ChartLineMode.straight, label: Text('Droite'), icon: Icon(Icons.timeline)),
+                        ButtonSegment(value: ChartLineMode.step, label: Text('Escalier'), icon: Icon(Icons.stairs_outlined)),
+                      ],
+                      selected: {style.lineMode},
+                      onSelectionChanged: (v) => ctrl.set(style.copyWith(lineMode: v.first)),
+                    ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Aire dégradée sous la courbe'),
@@ -166,7 +181,11 @@ class ChartSettingsPage extends ConsumerWidget {
               const SizedBox(height: 6),
               const Text('Barres', style: TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
-              SegmentedChips<ChartBarShape>(
+              isDesktopLayout
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: SegmentedChips<ChartBarShape>(
                 values: const [ChartBarShape.rounded, ChartBarShape.square, ChartBarShape.pill],
                 selected: style.barShape,
                 labelOf: (m) => switch (m) {
@@ -176,7 +195,18 @@ class ChartSettingsPage extends ConsumerWidget {
                 },
                 onChanged: (m) => ctrl.set(style.copyWith(barShape: m)),
               ),
-              const SizedBox(height: 6),
+                    )
+                  : SegmentedButton<ChartBarShape>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(value: ChartBarShape.rounded, label: Text('Arrondies')),
+                        ButtonSegment(value: ChartBarShape.square, label: Text('Carrées')),
+                        ButtonSegment(value: ChartBarShape.pill, label: Text('Capsules')),
+                      ],
+                      selected: {style.barShape},
+                      onSelectionChanged: (v) => ctrl.set(style.copyWith(barShape: v.first)),
+                    ),
+              SizedBox(height: isDesktopLayout ? 6 : 14),
               Text('Épaisseur des anneaux : ${(style.thickness * 100).round()} %', style: const TextStyle(fontWeight: FontWeight.w600)),
               Slider(
                 min: 0.6,

@@ -109,6 +109,7 @@ class IntegrityPage extends ConsumerWidget {
                 subtitle: const Text('Solde affiché comparé à : solde initial + toutes les écritures.'),
               ),
             ),
+            const SizedBox(height: 8),
           ], children: [
             for (final g in bad)
               Card(

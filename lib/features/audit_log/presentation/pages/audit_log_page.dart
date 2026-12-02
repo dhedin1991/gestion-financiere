@@ -1,3 +1,4 @@
+import '../../../../core/widgets/two_columns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -107,7 +108,7 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
               lastDay = d;
             }
             pending.add(e);
-            if (pending.length == 2) flush();
+            if (pending.length == (isDesktopLayout ? 2 : 1)) flush();
           }
           flush();
 
@@ -121,6 +122,23 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
             } catch (_) {}
             final detail = action == 'delete' ? e['old_value'] : e['new_value'];
             final col = _actionColor(context, action);
+            if (!isDesktopLayout) {
+              // Téléphone : fiche d'origine, inchangée.
+              return Card(
+                margin: const EdgeInsets.only(bottom: 6),
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: col.withValues(alpha: 0.15),
+                    child: Icon(_actionIcon(action), color: col, size: 20),
+                  ),
+                  title: Text('${_actionLabel(action)} — $entityType'),
+                  subtitle: detail == null ? null : Text('$detail'),
+                  trailing: parsed == null
+                      ? null
+                      : Text(timeFmt.format(parsed), style: TextStyle(color: colors.muted, fontSize: 12)),
+                ),
+              );
+            }
             return Card(
               margin: EdgeInsets.zero,
               child: ListTile(
@@ -145,7 +163,7 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
           }
 
           return ListView.builder(
-            padding: const EdgeInsets.all(12),
+            padding: EdgeInsets.all(isDesktopLayout ? 12 : 16),
             itemCount: items.length,
             itemBuilder: (context, i) {
               final it = items[i];
@@ -193,6 +211,7 @@ class _AuditLogPageState extends ConsumerState<AuditLogPage> {
                 );
               }
               final pair = it as List<Map<String, Object?>>;
+              if (!isDesktopLayout) return entryCard(pair.first);
               return Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Row(
