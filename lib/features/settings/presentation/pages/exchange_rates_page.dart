@@ -83,7 +83,7 @@ class _ExchangeRatesPageState extends ConsumerState<ExchangeRatesPage> {
           final rates = ratesAsync.valueOrNull ?? const {};
           return CompactTwoColumnList(
             header: [
-              const Text(
+              Text(
                 'Saisis manuellement combien vaut 1 unité de chaque devise en XOF. '
                 'Ces taux servent uniquement à estimer ton solde global toutes devises '
                 'confondues sur le Tableau de bord — ils ne sont jamais récupérés '
