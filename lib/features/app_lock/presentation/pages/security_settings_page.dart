@@ -27,6 +27,7 @@ class SecuritySettingsPage extends ConsumerWidget {
         actions: const [AppMenuButton()],
       ),
       body: CompactTwoColumnList(
+        mobilePadding: EdgeInsets.zero,
         children: [
           const ListTile(
             leading: Icon(Icons.lock_outline),

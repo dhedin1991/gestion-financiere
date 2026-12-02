@@ -197,7 +197,9 @@ class _ExportPageState extends ConsumerState<ExportPage> {
         title: const Text('Exporter mes données'),
         actions: const [AppMenuButton()],
       ),
-      body: CompactTheme(
+      body: isDesktopLayout
+          // Windows : deux colonnes compactes.
+          ? CompactTheme(
         child: ListView(
           padding: const EdgeInsets.all(12),
           children: [
@@ -241,7 +243,7 @@ class _ExportPageState extends ConsumerState<ExportPage> {
                     TextField(
                       controller: _passwordController,
                       obscureText: true,
-                      decoration: const InputDecoration(labelText: 'Mot de passe (4 caractères min.)'),
+                      decoration: const InputDecoration(labelText: 'Mot de passe (au moins 4 caractères)'),
                     ),
                   ],
                   const SizedBox(height: 10),
@@ -254,13 +256,13 @@ class _ExportPageState extends ConsumerState<ExportPage> {
                     FilledButton.icon(
                       onPressed: () => _export(asPdf: true),
                       icon: const Icon(Icons.picture_as_pdf_outlined),
-                      label: const Text('Exporter en PDF'),
+                      label: const Text('Exporter en PDF (relevé imprimable)'),
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
                       onPressed: () => _export(asPdf: false),
                       icon: const Icon(Icons.table_chart_outlined),
-                      label: const Text('Exporter en CSV'),
+                      label: const Text('Exporter en CSV (pour tableur / comptable)'),
                     ),
                   ],
                 ]),
@@ -278,13 +280,89 @@ class _ExportPageState extends ConsumerState<ExportPage> {
                   OutlinedButton.icon(
                     onPressed: _exporting ? null : _importCsv,
                     icon: const Icon(Icons.file_upload_outlined),
-                    label: const Text('Importer un CSV'),
+                    label: const Text('Importer depuis un CSV'),
                   ),
                 ]),
               ),
             ]),
           ],
         ),
+      )
+          // Téléphone : affichage d'origine, une colonne.
+          : ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text('Période', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          ...[_Period.moisEnCours, _Period.trenteJours, _Period.tout].map(
+            (p) => RadioListTile<_Period>(
+              value: p,
+              groupValue: _period,
+              title: Text(_periodLabel(p)),
+              onChanged: (v) => setState(() => _period = v!),
+            ),
+          ),
+          RadioListTile<_Period>(
+            value: _Period.personnalise,
+            groupValue: _period,
+            title: Text(_periodLabel(_Period.personnalise)),
+            onChanged: (_) => _pickCustomRange(),
+          ),
+          const SizedBox(height: 24),
+          Text('Format', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 12),
+          CheckboxListTile(
+            value: _protectWithPassword,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Protéger par mot de passe'),
+            subtitle: const Text(
+              'Fichier chiffré (.enc), à déchiffrer dans l\'app (Sauvegarde > Déchiffrer un fichier).',
+              style: TextStyle(fontSize: 12),
+            ),
+            onChanged: (v) => setState(() => _protectWithPassword = v ?? false),
+          ),
+          if (_protectWithPassword) ...[
+            const SizedBox(height: 8),
+            TextField(
+              controller: _passwordController,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Mot de passe (au moins 4 caractères)'),
+            ),
+          ],
+          const SizedBox(height: 12),
+          if (_exporting)
+            const Center(child: Padding(
+              padding: EdgeInsets.all(24),
+              child: CircularProgressIndicator(),
+            ))
+          else ...[
+            FilledButton.icon(
+              onPressed: () => _export(asPdf: true),
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              label: const Text('Exporter en PDF (relevé imprimable)'),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => _export(asPdf: false),
+              icon: const Icon(Icons.table_chart_outlined),
+              label: const Text('Exporter en CSV (pour tableur / comptable)'),
+            ),
+            const SizedBox(height: 24),
+            Text('Import', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            const Text(
+              'Importe des transactions depuis un fichier CSV au même format que l\'export '
+              '(les comptes et catégories doivent déjà exister dans l\'app).',
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _importCsv,
+              icon: const Icon(Icons.file_upload_outlined),
+              label: const Text('Importer depuis un CSV'),
+            ),
+          ],
+        ],
       ),
     );
   }

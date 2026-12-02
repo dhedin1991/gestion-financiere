@@ -25,7 +25,7 @@ class DisplaySettingsPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(leading: const AppBackButton(), title: const Text('Affichage')),
       body: CompactTheme(child: LayoutBuilder(builder: (context, box) {
-        final wide = box.maxWidth >= 0;
+        final wide = box.maxWidth >= (isDesktopLayout ? 860 : 980);
         final left = <Widget>[
           _zoomPanel(context, prefs, ctrl),
           _windowsPanel(context, prefs, ctrl),

@@ -1,6 +1,18 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 
 import 'panel.dart';
+
+/// Vaut `true` quand l'affichage « ordinateur » (Windows) doit s'appliquer :
+/// pages de Paramètres en deux colonnes compactes. Sur téléphone (Android),
+/// les pages gardent leur affichage d'origine, en une colonne.
+bool get isDesktopLayout => debugDesktopLayout ?? (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+
+/// Force l'affichage ordinateur (true) ou téléphone (false) dans les tests.
+@visibleForTesting
+bool? debugDesktopLayout;
 
 /// Range des blocs indépendants (panneaux, cartes) sur **deux colonnes**
 /// quand la place le permet, sur une seule colonne sinon (petit écran).
@@ -35,7 +47,7 @@ class TwoColumns extends StatelessWidget {
             ],
           );
 
-      if (box.maxWidth < breakpoint || children.length < 2) return stack(children);
+      if (!isDesktopLayout || box.maxWidth < breakpoint || children.length < 2) return stack(children);
 
       final left = <Widget>[];
       final right = <Widget>[];
@@ -83,6 +95,7 @@ class CompactTheme extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!isDesktopLayout) return child;
     final theme = Theme.of(context);
     return Theme(
       data: theme.copyWith(
@@ -101,35 +114,50 @@ class CompactTheme extends StatelessWidget {
   }
 }
 
-/// Page de réglages en deux colonnes compactes : style compact + blocs rangés
-/// ligne par ligne. Les séparateurs et espaceurs vides sont ignorés (l'espace
-/// entre blocs est géré ici) ; tout bloc qui n'est pas déjà une carte ou un
-/// panneau est entouré d'une carte pour rester lisible dans sa colonne.
+/// Page de réglages : sur Windows, deux colonnes compactes (style compact,
+/// blocs rangés ligne par ligne, séparateurs et espaceurs vides ignorés,
+/// chaque bloc entouré d'une carte). Sur téléphone, la page garde EXACTEMENT
+/// son affichage d'origine : une `ListView` avec les éléments tels quels.
 class CompactTwoColumnList extends StatelessWidget {
   final List<Widget> children;
 
-  /// Blocs pleine largeur affichés au-dessus des deux colonnes (bandeaux,
-  /// messages d'état).
+  /// Blocs pleine largeur affichés au-dessus des deux colonnes.
   final List<Widget> header;
 
-  const CompactTwoColumnList({super.key, required this.children, this.header = const []});
+  /// Blocs pleine largeur affichés sous les deux colonnes.
+  final List<Widget> footer;
 
-  static bool _isSpacer(Widget w) =>
-      w is Divider || (w is SizedBox && w.child == null);
+  /// Marge de la liste sur téléphone (celle d'origine de la page).
+  final EdgeInsets mobilePadding;
+
+  const CompactTwoColumnList({
+    super.key,
+    required this.children,
+    this.header = const [],
+    this.footer = const [],
+    this.mobilePadding = const EdgeInsets.all(16),
+  });
+
+  static bool _isSpacer(Widget w) => w is Divider || (w is SizedBox && w.child == null);
 
   @override
   Widget build(BuildContext context) {
+    if (!isDesktopLayout) {
+      return ListView(padding: mobilePadding, children: [...header, ...children, ...footer]);
+    }
     final blocks = <Widget>[
       for (final w in children)
-        if (!_isSpacer(w))
-          (w is Card || w is Panel) ? w : Card(margin: EdgeInsets.zero, child: w),
+        if (!_isSpacer(w)) (w is Card || w is Panel) ? w : Card(margin: EdgeInsets.zero, child: w),
     ];
     return CompactTheme(
       child: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          for (final h in header) Padding(padding: const EdgeInsets.only(bottom: 10), child: h),
+          for (final h in header)
+            if (!_isSpacer(h)) Padding(padding: const EdgeInsets.only(bottom: 10), child: h),
           TwoColumns(gap: 10, children: blocks),
+          for (final f in footer)
+            if (!_isSpacer(f)) Padding(padding: const EdgeInsets.only(top: 10), child: f),
         ],
       ),
     );
