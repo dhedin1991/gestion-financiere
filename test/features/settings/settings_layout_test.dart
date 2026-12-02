@@ -69,7 +69,7 @@ void main() {
     expect(couleurs.dx, palettes.dx);
     expect(couleurs.dy, greaterThan(palettes.dy));
     // Sélecteur d'origine (boutons segmentés) conservé sur téléphone.
-    expect(find.byType(SegmentedButton<dynamic>), findsWidgets);
+    expect(find.byWidgetPredicate((w) => w is SegmentedButton), findsWidgets);
   });
 
   testWidgets('Android : page Paramètres garde ses tuiles sur deux colonnes', (tester) async {
