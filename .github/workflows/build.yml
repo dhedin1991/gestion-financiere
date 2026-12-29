@@ -256,6 +256,20 @@ jobs:
       - run: flutter pub get && dart run flutter_launcher_icons -f icones_windows.yaml
       - run: flutter build windows --release
 
+      # Installateur Windows (Setup.exe) : raccourci Bureau, menu Démarrer,
+      # lancement au démarrage de Windows, désinstallation propre.
+      - name: Créer l'installateur Windows
+        shell: pwsh
+        run: |
+          $version = ((Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+)').Matches[0].Groups[1].Value)
+          choco install innosetup --no-progress -y
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DAppVersion=$version" installer\gestion_financiere.iss
+          if ($LASTEXITCODE -ne 0) { throw "La création de l'installateur a échoué" }
+          if (-not (Test-Path installer_output\GestionFinanciere-Setup.exe)) { throw "Installateur introuvable" }
+          Get-Item installer_output\GestionFinanciere-Setup.exe | Select-Object Name, Length
+
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
@@ -270,3 +284,4 @@ jobs:
           gh release view dernier-build >/dev/null 2>&1 || gh release create dernier-build --title "Dernier build" --notes "Derniers logiciels compilés (APK Android et Windows)." || true
           powershell -Command "Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath GestionFinanciere-Windows.zip -Force"
           gh release upload dernier-build GestionFinanciere-Windows.zip --clobber
+          gh release upload dernier-build installer_output/GestionFinanciere-Setup.exe --clobber
