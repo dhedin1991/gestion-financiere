@@ -21,3 +21,4 @@ coverage/
 *.keystore
 key.properties
 !android-signing/release.jks.enc
+installer_output/
